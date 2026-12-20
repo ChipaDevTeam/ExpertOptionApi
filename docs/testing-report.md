@@ -10,9 +10,9 @@ Feed and bridge tests use deterministic fake responses; the automated suite make
 
 ## Android verification status
 
-Local Android build could not be run: the sandbox has Java 21 but no `gradle`, `sdkmanager`, `ANDROID_HOME`, or `ANDROID_SDK_ROOT`. A previous bridge-free commit passed GitHub Android CI, but that does not verify this increment; the current Kotlin bridge and manifest changes require a fresh GitHub Actions run after push.
+Local Android build could not be run: the sandbox has Java 21 but no `gradle`, `sdkmanager`, `ANDROID_HOME`, or `ANDROID_SDK_ROOT`. The pushed implementation commit `db758ef` passed the [Python tests workflow](https://github.com/lucijk60-cmd/EO2/actions/runs/50654493963) on Python 3.10 and 3.12, including tests, compile checks, and source-distribution build. Its [Android build workflow](https://github.com/lucijk60-cmd/EO2/actions/runs/50654493972) passed JVM tests and debug APK assembly and uploaded artifact `EO2-debug-apk-db758ef2f7f97f89771985965b3ed1f8940a6bf7` (workflow retention: 14 days). This is a CI debug build, not a signed release APK. Both runs emitted non-blocking GitHub Actions runtime/deprecation warnings.
 
-No APK from this increment is claimed until its new Android workflow succeeds. No Android device/emulator test has verified MediaProjection consent, foreground notification controls, revocation cleanup, loopback networking, overlay permission, process death, or stop/restart behavior. The only Android unit test currently covers the basic frame dimension/buffer gate. That gate does not detect charts, candles, asset names, timeframes, payout, or market direction. The Android UI intentionally remains at WAIT.
+No Android device/emulator test has verified MediaProjection consent, foreground notification controls, revocation cleanup, loopback networking, overlay permission, process death, or stop/restart behavior. The only Android unit test currently covers the basic frame dimension/buffer gate. That gate does not detect charts, candles, asset names, timeframes, payout, or market direction. The Android UI intentionally remains at WAIT.
 
 ## Not yet tested or implemented
 
