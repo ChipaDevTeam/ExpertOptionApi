@@ -10,9 +10,9 @@ Gemini tests deliberately exercise only missing-key and missing-model configurat
 
 ## Android verification status
 
-Local Android build could not be run: the sandbox has Java 21 but no `gradle`, `sdkmanager`, `ANDROID_HOME`, or `ANDROID_SDK_ROOT`. A GitHub Actions workflow now attempts Android JVM unit tests and debug assembly using JDK 17, Gradle 8.9, and SDK 35; its result is not known until the workflow runs in GitHub.
+Local Android build could not be run: the sandbox has Java 21 but no `gradle`, `sdkmanager`, `ANDROID_HOME`, or `ANDROID_SDK_ROOT`. After replacing the obsolete Android SDK setup action, GitHub Actions run [50650756155](https://github.com/lucijk60-cmd/EO2/actions/runs/50650756155) succeeded on commit `9b8b1dc`: JDK 17, Gradle 8.9, SDK 35, Android JVM unit tests, and debug APK assembly all passed. That run did not upload the APK as a retained artifact; artifact publication is being added and will be verified in a subsequent run.
 
-No APK is claimed or attached. No Android device/emulator test has verified MediaProjection consent, foreground notification controls, revocation cleanup, overlay permission, process death, or stop/restart behavior. The only Android unit test currently covers the basic frame dimension/buffer gate. That gate does not detect charts, candles, asset names, timeframes, payout, or market direction. The Android UI intentionally remains at WAIT.
+No downloadable APK artifact is attached yet. No Android device/emulator test has verified MediaProjection consent, foreground notification controls, revocation cleanup, overlay permission, process death, or stop/restart behavior. The only Android unit test currently covers the basic frame dimension/buffer gate. That gate does not detect charts, candles, asset names, timeframes, payout, or market direction. The Android UI intentionally remains at WAIT.
 
 ## Not yet tested or implemented
 
