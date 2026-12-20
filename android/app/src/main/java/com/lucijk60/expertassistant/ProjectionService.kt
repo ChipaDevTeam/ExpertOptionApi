@@ -18,9 +18,16 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 class ProjectionService : Service() {
     private var projection: MediaProjection? = null
@@ -28,7 +35,14 @@ class ProjectionService : Service() {
     private var imageReader: ImageReader? = null
     private var captureThread: HandlerThread? = null
     private var captureHandler: Handler? = null
-    private var stopping = false
+    @Volatile private var stopping = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var bridgeSession: BridgeSession? = null
+
+    private class BridgeSession(val executor: ExecutorService) {
+        val requestInFlight = AtomicBoolean(false)
+        val lastRequestAt = AtomicLong(Long.MIN_VALUE)
+    }
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -61,6 +75,7 @@ class ProjectionService : Service() {
             return START_NOT_STICKY
         }
 
+        stopping = false
         startCaptureForeground()
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         projection = manager.getMediaProjection(resultCode, data)
@@ -70,6 +85,8 @@ class ProjectionService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        bridgeSession?.executor?.shutdownNow()
+        bridgeSession = BridgeSession(Executors.newSingleThreadExecutor())
         captureThread = HandlerThread("eo2-frame-capture").also { it.start() }
         captureHandler = Handler(captureThread!!.looper)
         projection!!.registerCallback(projectionCallback, captureHandler)
@@ -125,12 +142,17 @@ class ProjectionService : Service() {
             try {
                 val bytes = image.planes.firstOrNull()?.buffer?.remaining() ?: 0
                 val assessment = FrameQualityGate.assess(image.width, image.height, bytes)
-                val status = if (assessment.usable) {
-                    "Capture active; ${assessment.reason}. Signal remains WAIT."
+                if (assessment.usable) {
+                    // The bridge receives only these dimensions and a timestamp,
+                    // never the Image, buffer, or screenshot pixels.
+                    requestPythonBridge(image.width, image.height)
                 } else {
-                    "Capture active; ${assessment.reason}. Signal remains WAIT."
+                    mainHandler.post {
+                        if (CaptureState.isCapturing) {
+                            CaptureState.update(true, "Capture active; ${assessment.reason}. Signal remains WAIT.")
+                        }
+                    }
                 }
-                Handler(mainLooper).post { CaptureState.update(true, status) }
             } finally {
                 image.close()
             }
@@ -146,6 +168,28 @@ class ProjectionService : Service() {
             captureHandler,
         )
         return virtualDisplay != null
+    }
+
+    private fun requestPythonBridge(frameWidth: Int, frameHeight: Int) {
+        val session = bridgeSession ?: return
+        val now = SystemClock.elapsedRealtime()
+        val lastRequestAt = session.lastRequestAt.get()
+        if (lastRequestAt != Long.MIN_VALUE && now - lastRequestAt < BRIDGE_POLL_INTERVAL_MS) return
+        if (!session.requestInFlight.compareAndSet(false, true)) return
+        session.lastRequestAt.set(now)
+        try {
+            session.executor.execute {
+                val status = PythonBridgeClient().analyze(frameWidth, frameHeight)
+                session.requestInFlight.set(false)
+                mainHandler.post {
+                    if (bridgeSession === session && CaptureState.isCapturing && !stopping) {
+                        CaptureState.update(true, status)
+                    }
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            session.requestInFlight.set(false)
+        }
     }
 
     @Synchronized
@@ -167,7 +211,9 @@ class ProjectionService : Service() {
             captureThread?.quitSafely()
             captureThread = null
             captureHandler = null
-            stopping = false
+            val oldBridgeSession = bridgeSession
+            bridgeSession = null
+            oldBridgeSession?.executor?.shutdownNow()
         }
     }
 
@@ -183,5 +229,6 @@ class ProjectionService : Service() {
         const val EXTRA_RESULT_CODE = "capture_result_code"
         const val EXTRA_RESULT_DATA = "capture_result_data"
         private const val NOTIFICATION_ID = 4201
+        private const val BRIDGE_POLL_INTERVAL_MS = 60_000L
     }
 }

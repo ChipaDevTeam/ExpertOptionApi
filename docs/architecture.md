@@ -11,8 +11,10 @@ Every signal is a suggestion for a human to review. A signal without a supported
 | Module | Responsibility | Boundary |
 |---|---|---|
 | Android application | Consent screen, live analysis status, signal history, settings and logs | No order controls or credentials for ExpertOption |
-| Screen capture service | Request and maintain one user-approved `MediaProjection` session; release it immediately on stop/revoke | Frames stay on device by default; no covert capture or upload |
+| Screen capture service | Request and maintain one user-approved `MediaProjection` session; release it immediately on stop/revoke | Frames stay in memory and are closed; only dimensions and capture time may cross the local bridge |
 | Chart frame analyzer | Check frame quality, locate candidate chart region, and extract only supported visual observations | Return `WAIT` when the chart is obscured, incomplete, stale, or not recognized |
+| Public market-data adapter | Fetch latest closed Coinbase Advanced Trade spot candles for a configured product/timeframe | Read-only public source; not an ExpertOption quote, OTC feed, or tick stream |
+| Local Python bridge | Serve health, public candles, and metadata-only analysis on `127.0.0.1:8765` | Loopback only; rejects screenshots and non-metadata request fields; output is forced to `WAIT` |
 | Technical analysis engine | Calculate indicators and combine validated observations | Pure functions, deterministic tests, no network or trade side effects |
 | AI provider interface | Optional explanation/analysis provider, initially Gemini when configured by the user | No secret in source; no call without an explicit configured key and user opt-in |
 | Signal service | Apply quality, uncertainty, conflict, and risk gates; create a timestamped signal record | Strict output allowlist: `CALL`, `PUT`, `WAIT` only |
@@ -23,11 +25,12 @@ Every signal is a suggestion for a human to review. A signal without a supported
 
 1. The user starts analysis and accepts Android's system capture dialog. The app creates a foreground service and shows a persistent stop control.
 2. **Current:** the service inspects only frame dimensions and buffer availability in memory, then closes each frame. It does not save or upload screenshots. No pixel-level chart analyzer exists yet.
-3. **Current:** the Android state remains `WAIT`; there is no Android-to-Python data bridge or validated live market feed. The Python signal engine accepts externally supplied observations and returns `WAIT` for missing volatility/risk context.
-4. **Planned:** once chart extraction is implemented and validated, the analyzer may emit validated observations or a reason-coded `WAIT`; it must never guess missing prices, asset names, timeframe, or payout.
-5. **Planned:** technical indicators and the optional AI provider may receive only explicitly allowed structured observations. The signal gate should prefer `WAIT` for low-quality, stale, contradictory, or high-risk inputs.
-6. **Current:** the Python journal stores local signal records and requires a documented evaluation rule before accepting an outcome. A performance dashboard and verified market-data outcome feed are not implemented.
-7. **Current code path:** service stop, permission revocation, and service destruction release the projection, virtual display, image reader, and associated handler thread. Real-device lifecycle behavior remains unverified.
+3. **Implemented:** after capture consent, Android may send only `capture_active`, frame dimensions, and a timestamp to the same-device Python process at `127.0.0.1:8765`, no more than once per minute. The Python service fetches an explicitly configured Coinbase public spot snapshot; this is not a broker quote.
+4. **Implemented, conservative:** the bridge can return the public candle snapshot and analysis metadata, but it hard-forces `WAIT` because chart pixels are not sent or recognized. Stale or incomplete feed data remains marked unusable; gaps are not interpolated.
+5. **Planned:** once chart extraction is implemented and validated, the analyzer may emit validated observations or a reason-coded `WAIT`; it must never guess missing prices, asset names, timeframe, or payout.
+6. **Planned:** technical indicators and the optional AI provider may receive only explicitly allowed structured observations. The signal gate should prefer `WAIT` for low-quality, stale, contradictory, or high-risk inputs.
+7. **Current:** the Python journal stores local signal records and requires a documented evaluation rule before accepting an outcome. A performance dashboard and verified ExpertOption outcome feed are not implemented.
+8. **Current code path:** service stop, permission revocation, and service destruction release the projection, virtual display, image reader, bridge executor, and associated handler thread. Real-device lifecycle behavior remains unverified.
 
 ## Implementation sequence
 
