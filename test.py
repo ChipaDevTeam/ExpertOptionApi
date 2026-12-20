@@ -1,16 +1,9 @@
-import asyncio
-from BinaryOptionsToolsV2.pocketoption import PocketOptionAsync
+"""Offline test runner. The former remote account check was intentionally removed."""
 
-async def main():
-    # Initialize client with SSID
-    ssid = (r'your_ssid_here')
-    client = PocketOptionAsync(ssid)
+import unittest
 
-    await asyncio.sleep(3)  # Wait for initialization
-
-    # Get account balance
-    balance = await client.balance()
-    print(f"Balance: ${balance}")
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    suite = unittest.defaultTestLoader.discover("tests")
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    raise SystemExit(not result.wasSuccessful())

@@ -1,40 +1,30 @@
-# Bot using the RSI indicator
+"""Offline RSI helper; intentionally contains no broker client or order methods."""
 
-# imports
-from ExpertOptionAPI.expert import EoApi as ExpertOptionAPI
-import numpy as np
+from __future__ import annotations
+
+from typing import Optional, Sequence
+
+from signal_assistant.indicators import rsi
 
 
-# module
 class RSI:
-    def __ini__(self, token: str):
-        self.token = token
-        self.bot = ExpertOptionAPI(token=token, server_region="wss://fr24g1eu.expertoption.com/")
-    def _GetCandlesData(self):
-        data = self.bot.GetCandles()
-        return data
+    def __init__(self, closes: Sequence[float] = ()) -> None:
+        self.closes = tuple(float(value) for value in closes)
+
+    def calculate(self, closes: Optional[Sequence[float]] = None, period: int = 14) -> Optional[float]:
+        data = self.closes if closes is None else tuple(float(value) for value in closes)
+        values = rsi(data, period)
+        return values[-1] if values else None
+
 
 class Statistics:
-    def __init__(self):
-        self.period = 14
-    def _CalculateRSI(self, closes):
-        changes = np.diff(closes)
-        gains = np.where(changes > 0, changes, 0)
-        losses = np.where(changes < 0, -changes, 0)
+    def __init__(self, period: int = 14) -> None:
+        if period < 1:
+            raise ValueError("period must be positive")
+        self.period = period
 
-        avg_gain = np.mean(gains[:self.period])
-        avg_loss = np.mean(losses[:self.period])
+    def _CalculateRSI(self, closes: Sequence[float]) -> Optional[float]:
+        return RSI(closes).calculate(period=self.period)
 
-        for i in range(self.period, len(gains)):
-            avg_gain = (avg_gain * (self.period - 1) + gains[i]) / self.period
-            avg_loss = (avg_loss * (self.period - 1) + losses[i]) / self.period
 
-        rs = avg_gain / avg_loss
-        rsi = 100 - (100 / (1 + rs))
-
-        return rsi
-
-# Test usage
-rsi = RSI(token="76782ad35d33d99cb0ed7bc948919dd8")
-candles = rsi._GetCandlesData()
-print(f"The candles data is: {candles}")
+__all__ = ["RSI", "Statistics"]

@@ -124,6 +124,6 @@ class BasicData:
         }
         return BasicSendData
         
-    def BuyData(self, amount, type, assetid, exptime, isdemo, strike_time):
-        data = {"action":"buyOption","message":{"type": type,"amount": amount,"assetid": assetid,"strike_time":strike_time,"expiration_time": exptime,"is_demo": isdemo,"rateIndex":1},"token": self.token,"ns":300}
-        return data
+    def BuyData(self, *args, **kwargs):
+        """Order payload generation is disabled in this signal-only project."""
+        raise RuntimeError("Order payload generation is disabled; no automatic trading is supported.")

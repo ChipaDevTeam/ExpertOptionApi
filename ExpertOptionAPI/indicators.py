@@ -1,169 +1,95 @@
-import numpy as np
-from ExpertOptionAPI.expert import EoApi as ExpertAPI
-import time
-from ExpertOptionAPI._exceptions.Buying.BuyExceptions import BuyingExpirationInvalid
+"""Legacy indicator names backed by offline calculations; no broker actions occur here."""
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from signal_assistant.indicators import rsi, sma
+
+
+def _extract_closes(data: Any) -> list[float]:
+    if isinstance(data, (list, tuple)):
+        values = []
+        for item in data:
+            values.append(float(item["close"] if isinstance(item, dict) else item))
+        return values
+    try:
+        candles = data["message"]["candles"]
+        values = []
+        for candle in candles:
+            for _, price_rows in candle.get("periods", []):
+                for row in price_rows:
+                    values.append(float(row[3]))
+        return values
+    except (KeyError, TypeError, IndexError, ValueError) as exc:
+        raise ValueError("Expected a candle response or a sequence of close prices") from exc
+
 
 class _AlligatorIndicator:
-    def __init__(self, candles):
-        print("Raw candle data:", candles)  # Print the raw candle data
+    """Compatibility helper that reports candidates and never places orders."""
 
-        self.prices = self.extract_prices(candles)
-        print("Extracted prices:", self.prices)  # Print the extracted prices
+    def __init__(self, candles: Any):
+        self.prices = _extract_closes(candles)
+        self.jaw = sma(self.prices, 13)
+        self.teeth = sma(self.prices, 8)
+        self.lips = sma(self.prices, 5)
 
-        if self.prices:
-            print("Type of first element in prices:", type(self.prices[0]))
-            self.jaw = self.smoothed_moving_average(13, 8)
-            self.teeth = self.smoothed_moving_average(8, 5)
-            self.lips = self.smoothed_moving_average(5, 3)
-        else:
-            print("Prices is empty")
-    def extract_prices(self, candles):
-        # Extract the closing price from each candle
-        prices = []
-        for candle in candles['message']['candles']:
-            for period in candle['periods']:
-                timestamp, price_data = period
-                for data in price_data:
-                    closing_price = data[3]  # Assuming the closing price is the fourth element
-                    prices.append(closing_price)
-        return prices
+    def extract_prices(self, candles: Any) -> list[float]:
+        return _extract_closes(candles)
 
-    def smoothed_moving_average(self, period, shift):
-        # Simple Moving Average calculation
-        sma = np.convolve(self.prices, np.ones(period), 'valid') / period
-        # Return shifted SMA
-        return np.concatenate((np.full(shift, np.nan), sma))
+    def smoothed_moving_average(self, period: int, shift: int = 0):
+        """Compatibility name; returns aligned SMA values, without shifting data."""
+        if shift < 0:
+            raise ValueError("shift must not be negative")
+        return sma(self.prices, period)
 
-    def evaluate_market(self, bot):
-        # Make sure we have enough data points
-        if len(self.jaw) < 2 or len(self.teeth) < 2 or len(self.lips) < 2:
-            return "Not enough data"
+    def evaluate_market(self, *_ignored, **_ignored_kw) -> str:
+        if len(self.prices) < 13:
+            return "WAIT"
+        jaw, teeth, lips = self.jaw[-1], self.teeth[-1], self.lips[-1]
+        if None in (jaw, teeth, lips):
+            return "WAIT"
+        if jaw > teeth > lips:
+            return "CALL"
+        if jaw < teeth < lips:
+            return "PUT"
+        return "WAIT"
 
-        # Check the ordering of the lines for the last two data points
-        last_order = self.jaw[-1] > self.teeth[-1] > self.lips[-1]
-        prev_order = self.jaw[-2] > self.teeth[-2] > self.lips[-2]
 
-        # Check for a buy signal (upward trend)
-        if not prev_order and last_order:
-            # Execute a buy order
-            try:
-                bot.Buy(amount=100, type="call", assetid=240, exptime=60, isdemo=1, strike_time=int(time.time()))
-                return "Buy signal executed"
-            except BuyingExpirationInvalid as e:
-                print(f"A error ocured: {e}")
-                attemps = 10
-                for i in range(attemps):
-                    try:
-                        bot.Buy(amount=100, type="call", assetid=240, exptime=60, isdemo=1, strike_time=int(time.time()))
-                        return "Buy succeded"
-                    except Exception as e:
-                        print(f"Another exception ocured: {e}")
+def AlligatorIndicatorTest(candles: Any, *_ignored, **_ignored_kw) -> str:
+    """Analyze caller-supplied candles locally; never connects or runs a polling loop."""
+    return _AlligatorIndicator(candles).evaluate_market()
 
-        # Check for a sell signal (downward trend)
-        if prev_order and not last_order:
-            # Execute a sell order
-            try:
-                bot.Buy(amount=100, type="put", assetid=240, exptime=60, isdemo=1, strike_time=int(time.time()))
-                return "Buy signal executed"
-            except BuyingExpirationInvalid as e:
-                print(f"A error ocured: {e}")
-                attemps = 10
-                for i in range(attemps):
-                    try:
-                        bot.Buy(amount=100, type="put", assetid=240, exptime=60, isdemo=1, strike_time=int(time.time()))
-                        return "Sell succeded"
-                    except Exception as e:
-                        print(f"Another exception ocured: {e}")
-        
-        return "hold"
 
 class _AssetAnalysis:
-    def __init__(self, data):
-        self.data = data['message']['candles']
+    def __init__(self, data: Any):
+        self.closes = _extract_closes(data)
+        self.data = self.closes
 
     def calculate_percentages(self):
-        percentages = []
-        for candle in self.data:
-            periods = candle['periods']
-            for period in periods:
-                open_price = period[1][0][0]
-                close_price = period[1][-1][3]
-                percentage_change = ((close_price - open_price) / open_price) * 100
-                percentages.append(percentage_change)
-        return percentages
+        if len(self.closes) < 2:
+            return []
+        return [((current - previous) / previous * 100.0) if previous else 0.0 for previous, current in zip(self.closes, self.closes[1:])]
 
-    def calculate_rsi(self, periods=14):
-            if len(self.data) < periods:
-                return None  # Not enough data to compute RSI
-
-            gains = []
-            losses = []
-            for i in range(1, periods + 1):
-                change = self.data[i]['close'] - self.data[i - 1]['close']
-                if change > 0:
-                    gains.append(change)
-                else:
-                    losses.append(abs(change))
-
-            average_gain = sum(gains) / periods
-            average_loss = sum(losses) / periods if losses else 0
-
-            if average_loss == 0:
-                return 100  # Prevent division by zero
-
-            rs = average_gain / average_loss
-            rsi = 100 - (100 / (1 + rs))
-
-            return rsi
+    def calculate_rsi(self, periods: int = 14) -> Optional[float]:
+        values = rsi(self.closes, periods)
+        return values[-1] if values else None
 
     def check_overbought_oversold(self, rsi_thresholds=(70, 30)):
-        overbought_threshold, oversold_threshold = rsi_thresholds
-        rsi = self.calculate_rsi()
-
-        if rsi is None:
-            return None  # Not enough data
-
-        if rsi > overbought_threshold:
+        overbought, oversold = rsi_thresholds
+        value = self.calculate_rsi()
+        if value is None:
+            return "Insufficient data"
+        if value > overbought:
             return "Overbought"
-        elif rsi < oversold_threshold:
+        if value < oversold:
             return "Oversold"
-        else:
-            return "Neutral"
+        return "Neutral"
 
 
-def AlligatorIndicatorTest(token, server_region):
-    # << INIT ExpertAPI >>
-    expert = ExpertAPI(token=token, server_region=server_region)
-    expert.connect()
+def extract_close_prices(data: Any) -> list[dict[str, float]]:
+    return [{"close": value} for value in _extract_closes(data)]
 
-    # << LOOP >>
-    for i in range(55550):
-        # << GET DATA >>
-        candles = expert.GetMultipleCandlesFromNow()
 
-        # << Sample Usage >>
-        alligator = _AlligatorIndicator(candles)
-        market_status = alligator.evaluate_market(expert)
-        print(market_status)
-        time.sleep(5)
-
-# Extract the close prices from the data
-def extract_close_prices(data):
-    close_prices = []
-    for candle in data['message']['candles']:
-        for period in candle['periods']:
-            close_price = period[1][-1][3]  # Extract the closing price from each period
-            close_prices.append({'close': close_price})
-    return close_prices
-
-def RelativeStrengthIndex(data):
-    # Initialize the class with your data
-    data_for_analysis = extract_close_prices(data)
-    analysis = _AssetAnalysis(data_for_analysis)
-
-    # Calculate the RSI
-    rsi_value = analysis.calculate_rsi()
-    # Check if the asset is overbought or oversold
-    overbought_oversold_status = analysis.check_overbought_oversold()
-
-    return {"RSI Value" : rsi_value, "Status" : overbought_oversold_status}
+def RelativeStrengthIndex(data: Any) -> dict[str, Any]:
+    analysis = _AssetAnalysis(data)
+    return {"RSI Value": analysis.calculate_rsi(), "Status": analysis.check_overbought_oversold()}
