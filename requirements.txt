@@ -1,3 +1,5 @@
-websocket
-pandas
-simplejson
+# Optional local test tooling; the signal-analysis core uses only the Python standard library.
+pytest>=8,<9
+
+# Optional Gemini explanation provider is installed separately with:
+#   pip install -e ".[gemini]"

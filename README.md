@@ -1,127 +1,65 @@
+# EO2 Signal Assistant
 
-# ExpertOption API
+A signal-only analysis project for manually observing trading charts. The assistant does **not** place orders, click broker controls, log in to ExpertOption, or use private broker endpoints. A human remains responsible for every decision.
 
-> **📈 Trading crypto too? [ChipaX](https://exchange.chipatrade.com/trade/BTC?ref=Z1RN8GBS) is our own perpetuals exchange — and it has a Python API.**
-> `pip install chipax` gives you perps on real [Hyperliquid](https://hyperliquid.xyz) liquidity, plus a free **$100,000 paper account** that charges the same fees and enforces the same leverage caps as live trading. No deposit or KYC to practise. → [chipax-python](https://github.com/ChipaDevTeam/chipax-python)
-join the discord: [Discord](https://discord.gg/kaZ8uV9b6k)
-## Overview
+> **Status: experimental / incomplete.** The Python analysis and SQLite journal have offline tests. The Android app is an early scaffold: it can request Android `MediaProjection` consent and show an optional overlay, but chart/candlestick recognition, market-data ingestion, live signal generation from screenshots, performance dashboard, and a verified APK are not implemented. While capture is active, the Android UI stays at `WAIT`.
 
-The ExpertOption API offers a programmable interface to interact with Expert Option, a renowned platform for binary options trading. This unofficial API facilitates automated trading, data retrieval, and analysis, enhancing the trading experience.
+## Repository contents
 
-**GitHub Project:** [ExpertOptionApi](https://github.com/ChipaDevTeam/ExpertOptionApi)  
-**PyPi Package:** [ExpertOptionAPI on PyPi](https://pypi.org/project/ExpertOptionAPI/)
+- `signal_assistant/`: standard-library indicators, conservative signal gate, SQLite signal journal, and optional Gemini explanation adapter.
+- `android/`: Kotlin/Jetpack Compose Android scaffold, user-consented capture service, and a `WAIT` overlay.
+- `tests/`: offline Python tests.
+- `docs/technical-audit.md`: Stage 1 repository/security audit.
+- `docs/architecture.md`: staged architecture and safety boundaries.
+- `docs/gemini-provider.md`: optional Gemini setup and data-handling notes.
 
-## Table of Contents
+Legacy ExpertOption API code is retained for auditability but network and order-entry paths are disabled. It is unofficial, unsupported, and must not be used to access accounts or private endpoints.
 
-- [Overview](#overview)
-- [Features](#features)
-- [Installation](#installation)
-- [Usage](#usage)
-- [Examples](#examples)
-- [Contribution](#contribution)
-- [License](#license)
+## Python setup
 
-## Features
-
-- Automated trading actions.
-- Real-time data fetching for market analysis.
-- Customizable trading strategies.
-- Profile management and trading history retrieval.
-
-## Installation
-
-**From GitHub:**
+Requires Python 3.10 or later.
 
 ```bash
-git clone https://github.com/ChipaDevTeam/ExpertOptionApi.git
-cd ExpertOptionApi
-pip install -r requirements.txt
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
+python -m pip install --upgrade pip
+pip install -e ".[test]"
+python -m pytest -q
 ```
 
-**Using pip:**
+The analysis core uses the Python standard library. Gemini support is optional:
 
 ```bash
-pip install ExpertOptionAPI
+pip install -e ".[gemini]"
+export GEMINI_API_KEY="your-key"
+export GEMINI_MODEL="a-model-enabled-for-your-project"
 ```
 
-## Usage
+Do not commit `.env` files, API keys, screenshots, or account credentials. Gemini receives only the structured signal summary requested by the provider; it is not sent chart images. The provider uses non-stored requests where supported; review `docs/gemini-provider.md` before enabling it.
 
-To start using the API, here is a example where it buy's a random amount, and a random option (call or put):
+## Android setup and limitations
 
-```python
-from expert import EoApi as ExpertAPI
-import time
-import logging
-import random
+Open the `android/` directory in Android Studio with JDK 17 and Android SDK 35 installed, then build the `app` module. Grant screen-capture permission only through Android's system dialog. Capture runs in a foreground service, frames are inspected in memory and closed, and the user can stop the service from the app or its notification. Revoking capture permission ends the session. Overlay use separately requires the Android “Display over other apps” permission.
 
-# Create a logger object
-logger = logging.getLogger(__name__)
+**The current frame-quality gate checks dimensions/buffer availability only; it does not recognize charts.** No screenshot is saved or uploaded. The overlay only displays `WAIT`; its design and lifecycle are still preliminary. This repository currently has no Gradle wrapper, and the local environment used for this work has no Android SDK, so no local APK build or device lifecycle test is claimed. GitHub Actions is configured to attempt an Android build and unit tests.
 
-# Set the desired logging level
-logger.setLevel(logging.INFO)
+## Safety and limitations
 
-# Create a formatter to format the log messages
-formatter = logging.Formatter('%(asctime)s %(levelname)s %(message)s')
+- Output choices are `CALL`, `PUT`, or `WAIT`; uncertainty, stale/unreadable data, or conflicting evidence should lead to `WAIT`.
+- Confidence is intentionally uncalibrated and shown as unavailable. No accuracy or profitability claims are made.
+- A journal entry is not an outcome label. Performance statistics require an explicit evaluation rule and verified subsequent market data.
+- There is no automated execution, broker authentication, screen upload, or live market-data integration.
+- Signals are experimental analysis, not financial advice. Binary options and leveraged products can result in total loss.
 
-# Create a console handler to send logs to the console
-console_handler = logging.StreamHandler()
-console_handler.setFormatter(formatter)
+## Development checks
 
-# Add the console handler to the logger
-logger.addHandler(console_handler)
-# Create a file handler to send logs to a file
-file_handler = logging.FileHandler('expert.log')
-file_handler.setFormatter(formatter)
-
-# Add the file handler to the logger
-logger.addHandler(file_handler)
-
-# Initialize the expert object with the logger
-expert = ExpertAPI(token="YOUR_TOKEN", server_region="wss://fr24g1eu.expertoption.com/")
-
-expert.connect()
-
-expert.SetDemo()
-
-profile = expert.Profile()
-print(f"PRofile is: {profile}")
-
-candles = expert.GetCandles()
-print(f"The candles are: {candles}")
-
-trades = 15
-
-for i in range(trades):
-    trade_choice = random.randint(1, 2)
-    strik_time = time.time()
-    amount = random.randint(10, 500)
-    try:
-        if trade_choice == 1:
-            expert.Buy(amount=amount, type="call", assetid=240, exptime=60, isdemo=1, strike_time=strik_time)
-        elif trade_choice == 2:
-            expert.Buy(amount=amount, type="put", assetid=240, exptime=60, isdemo=1, strike_time=strik_time)
-        else:
-            print("Error")
-        time.sleep(15)
-    except Exception as e:
-        print(f"Errror: {e}")
-        time.sleep(60)
+```bash
+python -m pytest -q
+python -m compileall -q signal_assistant tests ExpertOptionAPI
 ```
 
-For detailed documentation and more complex use cases, refer to the `docs` directory.
-
-## Examples
-
-Find practical examples and usage scenarios in the `examples` folder. These examples cover a range of operations, from basic trading to advanced data analysis.
-
-## Contribution
-
-Your contributions can help improve this project. Please feel free to submit pull requests, report bugs, or suggest new features.
+Android build and JVM tests are exercised by `.github/workflows/android-build.yml`; see its run status before treating them as verified. See `docs/technical-audit.md` for the findings and `docs/architecture.md` for planned next stages.
 
 ## License
 
-This software is released under the MIT License, offering freedom for private, educational, and commercial use. For more details, see the `LICENSE` file.
-
----
-
-For updates and support, follow the project on GitHub or contact the maintainers.
+See `LICENSE` for the upstream license. Changes in this branch do not imply endorsement by ExpertOption or the upstream API authors.

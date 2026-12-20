@@ -1,17 +1,9 @@
-# Use an official Python runtime as a parent image
-FROM python:3.8-slim
+FROM python:3.12-slim
 
-# Set the working directory in the container
-WORKDIR /usr/src/app
-
-# Copy the current directory contents into the container at /usr/src/app
+WORKDIR /workspace
 COPY . .
+RUN python -m pip install --no-cache-dir --upgrade pip \
+    && python -m pip install --no-cache-dir ".[test]"
 
-# Install any needed packages specified in requirements.txt
-RUN pip install websocket simplejson pandas
-
-# Run setup.py to install your library
-RUN python setup.py install
-
-# Run when the container launches
-CMD ["python", "expert.py"]
+# This image is for offline test execution only; it does not connect to a broker.
+CMD ["python", "-m", "pytest", "-q"]
