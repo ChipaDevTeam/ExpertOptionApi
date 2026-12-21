@@ -1,53 +1,222 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>ExpertOption API</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101714">
+  <meta name="description" content="EO2 Signal Assistant — an experimental, signal-only market analysis project with a read-only market data bridge.">
+  <title>EO2 Signal Assistant — Project Overview</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b100e;
+      --surface: #111a16;
+      --surface-2: #17231d;
+      --line: #26372e;
+      --text: #edf5ef;
+      --muted: #a2b3a8;
+      --green: #8be0ae;
+      --green-strong: #3fb879;
+      --amber: #f1c77a;
+      --red: #f18c8c;
+      --max: 1120px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: radial-gradient(ellipse at 80% -10%, #1a3427 0, transparent 38%), var(--bg); color: var(--text); line-height: 1.65; }
+    a { color: var(--green); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { width: min(var(--max), calc(100% - 40px)); margin: 0 auto; }
+    header { border-bottom: 1px solid var(--line); background: rgba(11,16,14,.88); position: sticky; top: 0; z-index: 5; backdrop-filter: blur(14px); }
+    .nav { min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-weight: 750; letter-spacing: -.03em; color: var(--text); }
+    .logo { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: #1c3b2b; color: var(--green); border: 1px solid #315d43; font-weight: 850; }
+    nav { display: flex; flex-wrap: wrap; gap: 20px; font-size: .9rem; }
+    nav a { color: var(--muted); }
+    .hero { padding: 82px 0 58px; }
+    .eyebrow { color: var(--green); font-size: .78rem; text-transform: uppercase; letter-spacing: .15em; font-weight: 750; }
+    h1 { font-size: clamp(2.5rem, 6vw, 4.8rem); line-height: 1.04; letter-spacing: -.065em; max-width: 850px; margin: 16px 0 22px; }
+    .lead { color: #bdcbc1; max-width: 760px; font-size: clamp(1.05rem, 2vw, 1.22rem); }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+    .button { display: inline-flex; align-items: center; justify-content: center; padding: 11px 17px; border-radius: 9px; border: 1px solid #3b7654; background: #1d5437; color: white; font-weight: 700; }
+    .button.secondary { background: transparent; border-color: var(--line); color: var(--text); }
+    .statusbar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 30px; }
+    .pill { border: 1px solid var(--line); background: rgba(23,35,29,.8); border-radius: 999px; padding: 6px 11px; font-size: .82rem; color: var(--muted); }
+    .pill.good { color: var(--green); border-color: #315b42; }
+    .pill.warn { color: var(--amber); border-color: #68532f; }
+    section { padding: 42px 0; border-top: 1px solid var(--line); }
+    .section-head { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 22px; }
+    h2 { font-size: clamp(1.65rem, 3vw, 2.25rem); letter-spacing: -.04em; margin: 0; }
+    h3 { margin: 0 0 8px; font-size: 1.08rem; }
+    p { margin: 0 0 12px; }
+    .muted { color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .card { background: linear-gradient(150deg, rgba(23,35,29,.94), rgba(15,23,19,.94)); border: 1px solid var(--line); border-radius: 14px; padding: 20px; min-width: 0; }
+    .card p:last-child { margin-bottom: 0; }
+    .tag { display: inline-block; font-size: .73rem; font-weight: 750; letter-spacing: .04em; border-radius: 5px; padding: 3px 7px; margin-bottom: 12px; }
+    .tag.done { background: #183c29; color: var(--green); }
+    .tag.partial { background: #42351e; color: var(--amber); }
+    .tag.todo { background: #332626; color: #f0a1a1; }
+    .status-list { display: grid; gap: 10px; }
+    .status-row { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: start; padding: 13px 0; border-bottom: 1px solid var(--line); }
+    .status-row:last-child { border-bottom: 0; }
+    .status-row strong { display: block; }
+    .status-row small { display: block; color: var(--muted); margin-top: 3px; }
+    .state { white-space: nowrap; font-size: .78rem; font-weight: 750; }
+    .state.done { color: var(--green); } .state.partial { color: var(--amber); } .state.todo { color: var(--red); }
+    .steps { counter-reset: step; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .step { counter-increment: step; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    .step:before { content: "0" counter(step); display: block; color: var(--green); font-size: .8rem; font-weight: 800; margin-bottom: 12px; }
+    pre { overflow-x: auto; background: #080d0a; border: 1px solid var(--line); padding: 16px; border-radius: 10px; color: #d5e8d9; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
+    .notice { border-left: 3px solid var(--amber); background: #211c12; padding: 15px 18px; border-radius: 0 10px 10px 0; color: #e9d7b5; }
+    footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: .88rem; }
+    @media (max-width: 780px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+      .steps { grid-template-columns: 1fr 1fr; }
+      nav { gap: 12px; }
+      .hero { padding-top: 58px; }
+    }
+    @media (max-width: 540px) {
+      .wrap { width: min(100% - 28px, var(--max)); }
+      .nav { align-items: flex-start; padding: 14px 0; flex-direction: column; }
+      nav { font-size: .82rem; }
+      .grid, .steps { grid-template-columns: 1fr; }
+      .status-row { grid-template-columns: 1fr; gap: 4px; }
+      .state { white-space: normal; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  </style>
 </head>
 <body>
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top" aria-label="EO2 home"><span class="logo">EO</span><span>EO2 Signal Assistant</span></a>
+    <nav aria-label="Main navigation">
+      <a href="#overview">Overview</a>
+      <a href="#status">Project status</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#security">Security</a>
+      <a href="#development">Development</a>
+    </nav>
+  </div>
+</header>
 
-  <h1>ExpertOption API</h1>
+<main id="top">
+  <div class="wrap hero">
+    <div class="eyebrow">Experimental market-analysis project</div>
+    <h1>Market context, clearer signals, human control.</h1>
+    <p class="lead">EO2 is being developed as a read-only, signal-only assistant. Its current foundation focuses on validating public market data and connecting a Python analysis service with an Android client. It is not an autonomous trading bot.</p>
+    <div class="actions">
+      <a class="button" href="https://github.com/lucijk60-cmd/EO2">View source on GitHub ↗</a>
+      <a class="button secondary" href="#status">Review current capabilities</a>
+    </div>
+    <div class="statusbar" aria-label="Project status">
+      <span class="pill good">Read-only market feed foundation</span>
+      <span class="pill warn">Android capture experimental</span>
+      <span class="pill">No automatic orders</span>
+    </div>
+  </div>
 
-  <h2>Overview</h2>
-  <p>This project provides an unofficial API for Expert Option, a popular binary options trading broker. The API allows you to programmatically interact with the platform, enabling automated trading, data analysis, and more.</p>
-  <p><strong>Project Link:</strong> <a href="https://github.com/theshadow76/ExpertOptionApi">ExpertOptionApi on GitHub</a></p>
+  <section id="overview">
+    <div class="wrap">
+      <div class="section-head"><h2>What EO2 is</h2></div>
+      <p class="lead">The goal is to build an assistant that can combine trustworthy market data with chart understanding and explainable analysis, while leaving every trading decision to the user.</p>
+      <div class="grid" style="margin-top:22px">
+        <article class="card">
+          <span class="tag done">Foundation implemented</span>
+          <h3>Market data validation</h3>
+          <p class="muted">The current project includes a Coinbase public market-feed path for candle data and checks for price and timestamp validity. Invalid, incomplete, stale, or unavailable feed data should result in <strong>WAIT</strong>.</p>
+        </article>
+        <article class="card">
+          <span class="tag partial">Partially implemented</span>
+          <h3>Python ↔ Android bridge</h3>
+          <p class="muted">A communication foundation connects the Python market-data side with the Android application. The bridge still requires lifecycle, reliability, and real-device verification.</p>
+        </article>
+        <article class="card">
+          <span class="tag partial">Experimental</span>
+          <h3>Android screen capture</h3>
+          <p class="muted">The current capture component reports capture state and frame metadata. It does not yet interpret chart images or identify candlesticks and chart patterns.</p>
+        </article>
+      </div>
+    </div>
+  </section>
 
-  <h2>Table of Contents</h2>
-  <ul>
-    <li><a href="#overview">Overview</a></li>
-    <li><a href="#installation">Installation</a></li>
-    <li><a href="#usage">Usage</a></li>
-    <li><a href="#examples">Examples</a></li>
-    <li><a href="#contribution">Contribution</a></li>
-    <li><a href="#license">License</a></li>
-  </ul>
+  <section id="status">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Current implementation status</h2>
+        <p class="muted">Status reflects the project notes supplied for this build; verify against the latest CI and device tests.</p>
+      </div>
+      <div class="card status-list">
+        <div class="status-row"><div><strong>Coinbase public candle feed</strong><small>Read-only market data retrieval path is present.</small></div><span class="state done">Foundation present</span></div>
+        <div class="status-row"><div><strong>Price and timestamp validation</strong><small>Invalid, incomplete, stale, or failed feed data falls back to WAIT.</small></div><span class="state done">Foundation present</span></div>
+        <div class="status-row"><div><strong>Python–Android communication bridge</strong><small>Integration foundation exists; race conditions and device behavior need verification.</small></div><span class="state partial">Needs verification</span></div>
+        <div class="status-row"><div><strong>Android screen capture</strong><small>Capture state and frame metadata are handled; chart-image interpretation is not implemented.</small></div><span class="state partial">Experimental</span></div>
+        <div class="status-row"><div><strong>30-second ExpertOption direction analysis</strong><small>No verified UP / DOWN / SIDEWAYS prediction engine is currently established.</small></div><span class="state todo">Not implemented</span></div>
+        <div class="status-row"><div><strong>Chart computer vision</strong><small>Candlestick, pattern, and visible-indicator recognition from captured frames remains future work.</small></div><span class="state todo">Not implemented</span></div>
+        <div class="status-row"><div><strong>Calibrated confidence and accuracy</strong><small>Requires historical datasets, defined outcome rules, and out-of-sample validation.</small></div><span class="state todo">Not verified</span></div>
+        <div class="status-row"><div><strong>Firebase, dashboard, and notifications</strong><small>These are not confirmed as complete in the current project status.</small></div><span class="state todo">Not complete</span></div>
+        <div class="status-row"><div><strong>Automatic trading / order execution</strong><small>Intentionally excluded. EO2 is signal-only and does not place BUY or SELL orders.</small></div><span class="state done">Out of scope</span></div>
+      </div>
+    </div>
+  </section>
 
-  <h2 id="installation">Installation</h2>
-  <p>To get started with this API, you'll need to clone the repository and install the required packages.</p>
-  <pre><code>git clone https://github.com/theshadow76/ExpertOptionApi.git
-cd ExpertOptionApi
-pip install -r requirements.txt
-</code></pre>
+  <section id="architecture">
+    <div class="wrap">
+      <div class="section-head"><h2>Target architecture</h2></div>
+      <div class="grid">
+        <article class="card"><h3>1. Data source</h3><p class="muted">Read-only market feed. Verify asset identity, timestamps, candle completeness, and source availability before analysis.</p></article>
+        <article class="card"><h3>2. Analysis service</h3><p class="muted">Python services for validated data, indicators, and future signal evaluation. Missing or conflicting evidence must not be guessed.</p></article>
+        <article class="card"><h3>3. Android client</h3><p class="muted">Permission-based screen capture and a user-controlled interface. Capture must stop when the user stops or revokes permission.</p></article>
+        <article class="card"><h3>4. Computer vision</h3><p class="muted">Planned image processing for chart regions, candles, patterns, and visible indicator values. Not yet available in the current capture foundation.</p></article>
+        <article class="card"><h3>5. Decision layer</h3><p class="muted">Future BUY / SELL / WAIT-style analysis should include evidence, uncertainty, data freshness, and explicit abstention rules. No order execution.</p></article>
+        <article class="card"><h3>6. Evaluation</h3><p class="muted">Backtesting and forward testing with recorded signals, reproducible metrics, and no fabricated accuracy claims.</p></article>
+      </div>
+    </div>
+  </section>
 
-  <h2 id="usage">Usage</h2>
-  <p>Here's how to initialize the API and make a simple request:</p>
-  <pre><code>from expert_option_api import ExpertOptionApi
+  <section id="security">
+    <div class="wrap">
+      <div class="section-head"><h2>Security and responsible use</h2></div>
+      <div class="notice"><strong>Important:</strong> EO2 is experimental software, not financial advice and not a guarantee of trading outcomes. Market data from one venue may differ from the chart or quote shown by another platform. Asset and timeframe alignment must be verified before combining sources.</div>
+      <div class="grid" style="margin-top:16px">
+        <article class="card"><h3>Secrets</h3><p class="muted">Keep provider keys in server-side environment variables or protected CI secrets. Never embed a Gemini key in Android assets, frontend code, logs, or downloadable builds.</p></article>
+        <article class="card"><h3>Permissions</h3><p class="muted">Screen capture must use Android's user-consent flow. Do not capture or transmit screen content without clear user permission and an explicit stop control.</p></article>
+        <article class="card"><h3>Legacy API</h3><p class="muted">Keep the original ExpertOptionAPI compatibility surface separate from the new signal assistant. Do not silently replace or disable legacy public methods.</p></article>
+      </div>
+    </div>
+  </section>
 
-# Initialize the API
-api = ExpertOptionApi(username='your_username', password='your_password')
+  <section id="development">
+    <div class="wrap">
+      <div class="section-head"><h2>Development priorities</h2></div>
+      <div class="steps">
+        <div class="step"><h3>Audit and stabilize</h3><p class="muted">Preserve legacy compatibility, fix bridge lifecycle issues, and strengthen data validation.</p></div>
+        <div class="step"><h3>Build chart vision</h3><p class="muted">Process permissioned frames and test candle/chart detection against labelled examples.</p></div>
+        <div class="step"><h3>Evaluate signals</h3><p class="muted">Define 30-second outcomes, backtest, forward-test, and calibrate confidence without overclaiming.</p></div>
+        <div class="step"><h3>Verify Android</h3><p class="muted">Build the APK and manually test consent, stop/revoke, network bridge, and process-death behavior.</p></div>
+      </div>
+      <h3 style="margin-top:28px">GitHub Actions secret</h3>
+      <p class="muted">If the backend or CI workflow needs Gemini, configure the repository secret named <code>GEMINI_API_KEY</code>. The workflow must pass it only to the trusted backend/test process that needs it. A repository secret alone does not make Gemini available to the Android app.</p>
+      <pre><code>env:
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}</code></pre>
+      <p class="muted">Do not print the secret or test it by echoing its value. Verify connectivity with a safe request that logs only success/failure and non-sensitive diagnostic details.</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/lucijk60-cmd/EO2">Open EO2 repository ↗</a>
+        <a class="button secondary" href="https://aistudio.google.com/app/apikey">Google AI Studio ↗</a>
+      </div>
+    </div>
+  </section>
+</main>
 
-# Perform operations
-api.buy('EURUSD', 1, 'call', 1)
-</code></pre>
-
-  <h2 id="examples">Examples</h2>
-  <p>Examples of how to use this API for various tasks are available in the <code>examples</code> directory of the repository.</p>
-
-  <h2 id="contribution">Contribution</h2>
-  <p>Contributions are welcome! Feel free to submit a pull request or raise an issue.</p>
-
-  <h2 id="license">License</h2>
-  <p>This project is licensed under the MIT License. See the <code>LICENSE</code> file for details.</p>
-
+<footer>
+  <div class="wrap">
+    <strong>EO2 Signal Assistant</strong>
+    <p>Experimental, read-only market analysis project. Features and test status can change between commits; consult the source and CI results for the latest verified state.</p>
+    <p>© EO2 contributors. Review the repository license before redistributing or reusing source code.</p>
+  </div>
+</footer>
 </body>
 </html>
