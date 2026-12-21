@@ -102,6 +102,58 @@ class MarketFeedTests(unittest.TestCase):
         self.assertFalse(snapshot.fresh)
         self.assertTrue(any("stale" in note for note in snapshot.quality_notes))
 
+    def test_boolean_and_fractional_timestamps_are_rejected(self):
+        for invalid_timestamp in (True, self.now - 35 * 60 + 0.5, f"{self.now - 35 * 60}.5"):
+            with self.subTest(timestamp=invalid_timestamp):
+                payload = candles_payload(self.now)
+                payload["candles"][-1]["start"] = invalid_timestamp
+                feed = CoinbasePublicFeed(
+                    "BTC-USD", history=35, opener=self.opener_for(payload), clock=lambda: self.now
+                )
+                with self.assertRaises(FeedUnavailable):
+                    feed.fetch()
+
+    def test_boolean_ohlc_values_are_rejected(self):
+        payload = candles_payload(self.now)
+        candle = payload["candles"][-1]
+        for field in ("open", "high", "low", "close"):
+            candle[field] = True
+        feed = CoinbasePublicFeed(
+            "BTC-USD", history=35, opener=self.opener_for(payload), clock=lambda: self.now
+        )
+        with self.assertRaises(FeedUnavailable):
+            feed.fetch()
+
+    def test_candle_start_must_align_to_selected_interval(self):
+        payload = candles_payload(self.now)
+        candle = payload["candles"][-1]
+        candle["start"] = str(int(candle["start"]) + 1)
+        feed = CoinbasePublicFeed(
+            "BTC-USD", history=35, opener=self.opener_for(payload), clock=lambda: self.now
+        )
+        with self.assertRaises(FeedUnavailable):
+            feed.fetch()
+
+    def test_duplicate_candle_timestamps_are_rejected(self):
+        payload = candles_payload(self.now)
+        payload["candles"].append(dict(payload["candles"][-1]))
+        feed = CoinbasePublicFeed(
+            "BTC-USD", history=35, opener=self.opener_for(payload), clock=lambda: self.now
+        )
+        with self.assertRaises(FeedUnavailable):
+            feed.fetch()
+
+    def test_finite_fractional_decimal_prices_remain_valid(self):
+        payload = candles_payload(self.now)
+        candle = payload["candles"][-1]
+        candle.update({"open": "100.25", "high": "101.00", "low": "99.50", "close": "100.75"})
+        feed = CoinbasePublicFeed(
+            "BTC-USD", history=35, opener=self.opener_for(payload), clock=lambda: self.now
+        )
+        snapshot = feed.fetch()
+        self.assertTrue(snapshot.complete)
+        self.assertEqual(snapshot.candles[0].open, 100.25)
+
     def test_product_and_timeframe_are_validated(self):
         for product in ("BTC/USD", "https://example.test", "BTC-USD?x=1", ""):
             with self.subTest(product=product), self.assertRaises(ValueError):
@@ -110,12 +162,18 @@ class MarketFeedTests(unittest.TestCase):
             CoinbasePublicFeed("BTC-USD", "7m")
 
     def test_timeframes_use_documented_advanced_trade_granularities(self):
-        documented = {
-            "ONE_MINUTE", "FIVE_MINUTE", "FIFTEEN_MINUTE", "THIRTY_MINUTE",
-            "ONE_HOUR", "TWO_HOUR", "FOUR_HOUR", "SIX_HOUR", "ONE_DAY",
+        expected = {
+            "1m": ("ONE_MINUTE", 60),
+            "5m": ("FIVE_MINUTE", 300),
+            "15m": ("FIFTEEN_MINUTE", 900),
+            "30m": ("THIRTY_MINUTE", 1_800),
+            "1h": ("ONE_HOUR", 3_600),
+            "2h": ("TWO_HOUR", 7_200),
+            "4h": ("FOUR_HOUR", 14_400),
+            "6h": ("SIX_HOUR", 21_600),
+            "1d": ("ONE_DAY", 86_400),
         }
-        self.assertTrue(set(value[0] for value in TIMEFRAMES.values()).issubset(documented))
-        self.assertEqual(TIMEFRAMES["4h"], ("FOUR_HOUR", 14_400))
+        self.assertEqual(TIMEFRAMES, expected)
 
     def test_invalid_or_unsuccessful_upstream_response_fails_closed(self):
         feed = CoinbasePublicFeed("BTC-USD", opener=self.opener_for({"error": "unavailable"}), clock=lambda: self.now)

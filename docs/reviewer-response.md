@@ -4,7 +4,7 @@
 
 No pull request was returned by the GitHub PR check, and no verbatim reviewer comments were available. The response below addresses the ten review requirements supplied in the task; it does **not** invent or quote reviewer comments. Because there is no current PR, current-fix PR CI links do not exist.
 
-These are local, uncommitted changes on `manus/signal-only-assistant`. No commit or push was made. No merge or force-push to `master` was performed.
+The prior review-fix code was committed as `9f938ba8cbc6e344a2f3c67d4cf8790026d50307` (`fix: address signal-only review findings`) and pushed to `manus/signal-only-assistant`. The remote feature ref remains at that SHA; `master` remains at `24f539cc75e067921dde38ac2333d29ce04213ed`. The T2 implementation, this response-document update, and related local reports are uncommitted changes atop that baseline. No PR exists, and no merge or force-push to `master` was performed.
 
 ## 1. Preserve `ExpertOptionAPI` compatibility and separate the signal-only assistant
 
@@ -14,7 +14,7 @@ These are local, uncommitted changes on `manus/signal-only-assistant`. No commit
 
 **Fix.** Restored distribution name `ExpertOptionAPI` and version `0.8.0`; package both the original `ExpertOptionAPI` namespace and the separate `signal_assistant` package; preserve tested legacy method signatures and safe utility behavior. Broker/network/order entry points fail closed rather than connecting or placing trades.
 
-**Tests and results.** Included in the final Python suite: 66 passed. Source-distribution build passed; archive inspection confirmed both package namespaces; package identity command returned `ExpertOptionAPI` / `0.8.0`.
+**Tests and results.** The pushed review-fix baseline suite had 66 passed; the current local suite has 72 passed. Source-distribution build passed; archive `PKG-INFO` confirms `ExpertOptionAPI` version `0.8.0`, and archive inspection confirmed both package namespaces.
 
 **Limitations.** This preserves the public import/signature compatibility surface, not live broker functionality. That functionality is intentionally not enabled or tested.
 
@@ -116,11 +116,26 @@ These are local, uncommitted changes on `manus/signal-only-assistant`. No commit
 
 ## 10. Actual final verification and remaining actions
 
-**Executed.** `.venv/bin/python -m pytest -q` (Python 3.12.3): **66 passed**; `python3.12 -m compileall -q signal_assistant tests ExpertOptionAPI`: passed; `python3.12 -m build --sdist`: passed; archive contents verified; package name/version checked; `git diff --check`: passed.
+**Executed at exact HEAD `9f938ba8cbc6e344a2f3c67d4cf8790026d50307`.** `.venv/bin/python -m pytest -q` (Python 3.12.3): **66 passed**; `.venv/bin/python -m compileall -q signal_assistant tests ExpertOptionAPI`: passed; `.venv/bin/python -m build --sdist`: passed; archive metadata and both package directories verified; `git diff --check`: passed. A direct `setup.py --name --version` command could not run because local Python has no `setuptools`; package identity was verified from the generated `PKG-INFO` instead.
+**Baseline at exact HEAD `9f938ba8cbc6e344a2f3c67d4cf8790026d50307`.** `.venv/bin/python -m pytest -q` (Python 3.12.3): **66 passed**; `.venv/bin/python -m compileall -q signal_assistant tests ExpertOptionAPI`: passed; `.venv/bin/python -m build --sdist`: passed; archive metadata and both package directories verified. A direct `setup.py --name --version` command could not run because local Python has no `setuptools`; package identity was verified from generated `PKG-INFO` instead.
 
-**Not executed.** Python 3.10 locally, Android build/JVM tests, real Android device test, Jekyll build/deployment, Docker build, and CI for these current changes.
+**Current local T2 worktree (uncommitted).** Full Python suite: **72 passed**; focused feed/bridge tests: **20 passed**; compileall, sdist build/archive metadata and package-content inspection, and `git diff --check`: passed.
 
-**PR limitation.** GitHub check found zero open PRs, so there is no verbatim reviewer-comment list and no current PR CI to link. The local branch remains unpublished. To proceed to verifiable CI, provide the existing PR URL if one was created elsewhere, or explicitly authorize opening a PR from `manus/signal-only-assistant` into `master`. No push, merge, or force-push is performed before that clarification.
+**Not executed.** Python 3.10 locally, Android build/JVM tests, real Android device test, Jekyll build/deployment, Docker build, and CI for these current local changes.
+
+**PR limitation.** A current GitHub API check returned zero open PRs, so there is no verbatim reviewer-comment list and no current PR CI to link. The feature branch is published, but no PR has been opened. Opening a PR requires separate authorization; this work did not push new changes, merge, or force-push.
+
+## Ticket T2 — first implementation slice
+
+**Problem.** The feed parser coerced Boolean prices and fractional JSON timestamps and did not enforce candle interval alignment. Bridge market-data responses could mark stale/incomplete snapshots as ordinary HTTP 200/`ok` responses.
+
+**Files changed.** `signal_assistant/market_feed.py`, `signal_assistant/bridge.py`, `tests/test_market_feed.py`, `tests/test_bridge.py`, `docs/market-data-provider.md`.
+
+**Fix.** Timestamp inputs are restricted to integer values or digit-only strings; Boolean/fractional/off-interval/future timestamps and duplicate starts are rejected. Boolean/non-finite/non-positive prices are rejected while valid decimal prices remain supported. Both market-data and analyze routes return HTTP 503 for stale/incomplete snapshots; analyze returns explicit `WAIT` and null confidence.
+
+**Tests and results.** Focused feed/bridge suite: **20 passed**; full Python suite on the current worktree: **72 passed**. Tests use fixtures/fakes and no live data call was made.
+
+**Limitations.** This validates parsing and fail-closed transport behavior only. Coinbase spot is not proven equivalent to ExpertOption/OTC quotes, and no 30-minute prediction, calibrated confidence, accuracy, or profitability is enabled or established. Python 3.10 and remote CI remain unverified.
 
 ## Source notes retained during review
 

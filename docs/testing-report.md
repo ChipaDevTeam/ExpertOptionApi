@@ -1,39 +1,45 @@
-# Testing report — current local review fixes
+# Testing report — pushed review-fix baseline and local T2 slice
 
 ## Repository and run scope
 
-These results cover the current, uncommitted working-tree changes on `manus/signal-only-assistant`, based on commit `87d3408461b19446cac7e7090aea66d7d3ce1432`. They are local Sandbox results; the changes have not been committed or pushed, and no pull request currently exists. Therefore no CI run can verify this exact working tree.
+The pushed feature-branch baseline is commit `9f938ba8cbc6e344a2f3c67d4cf8790026d50307` (`fix: address signal-only review findings`) on `manus/signal-only-assistant`. The local worktree now contains an uncommitted T2 feed/bridge implementation and regression tests on top of that commit. The remote feature ref remains at `9f938ba…`; `master` remains at `24f539cc75e067921dde38ac2333d29ce04213ed`.
 
-## Verified locally
+GitHub's current open-PR API check returned **0** pull requests. The feature-branch workflows are filtered to master pushes and master-targeted PRs, so there is no current CI run for either the feature-branch push or this local T2 work. The T2 changes and this report update have **not** been committed or pushed. No merge or force-push was performed.
 
-- `.venv/bin/python -m pytest -q` using Python **3.12.3**: **66 passed**.
-- `python3.12 -m compileall -q signal_assistant tests ExpertOptionAPI`: passed.
-- `python3.12 -m build --sdist`: passed.
-- `python3.12 setup.py --name --version`: `ExpertOptionAPI`, `0.8.0`.
-- Inspected the built source archive and confirmed it contains both the `ExpertOptionAPI` and `signal_assistant` packages.
+## Verified locally on the current worktree
+
+- `.venv/bin/python -m pytest -q` (Python **3.12.3**): **72 passed**.
+- Focused T2 suites, `.venv/bin/python -m pytest -q tests/test_market_feed.py tests/test_bridge.py`: **20 passed**.
+- `.venv/bin/python -m compileall -q signal_assistant tests ExpertOptionAPI`: passed.
+- `.venv/bin/python -m build --sdist`: passed using the isolated build environment.
+- Inspected the generated sdist's `PKG-INFO`: package `ExpertOptionAPI`, version `0.8.0`; confirmed both `ExpertOptionAPI/` and `signal_assistant/` are included.
 - `git diff --check`: passed.
 
-The suite includes regression coverage for the legacy package identity/API signatures and fail-closed behavior; indicator and ATR validation; NaN, Boolean and overflow-sensitive inputs; signal `WAIT` guards; SQLite connection/path behavior; Gemini client-call shape; Android source permission/session contracts; Jekyll/Pages route configuration; and CI branch filters. Gemini and feed-related tests use fakes/mocks; this run did not make broker, trading, or Gemini API calls.
+The current suite includes the prior review-fix coverage plus T2 regressions for Boolean/fractional timestamps, off-interval and duplicate candle starts, Boolean OHLC values, valid decimal prices, all nine timeframe/granularity mappings, and stale/incomplete bridge responses. Feed/bridge tests use fakes; this run made no broker, trading, or live market-data request. A direct `setup.py --name --version` invocation was unavailable because the local interpreter does not have `setuptools`; package identity was verified from the built archive metadata instead.
 
-## Not verified for these current changes
+## Not verified
 
 - **Python 3.10:** not run locally; only Python 3.12.3 is available in the Sandbox.
-- **Android build and JVM tests:** not run. The Sandbox has no Gradle wrapper executable/Gradle installation, Android SDK, `sdkmanager`, Android SDK environment variables, or Kotlin compiler. The new Kotlin lifecycle JVM tests are present but unexecuted.
-- **Real Android device:** unavailable; only the Sandbox environment is listed and `adb` is absent. Notification permission prompts, MediaProjection consent/revocation, projection resizing, callback races, overlay behavior, process death, and stop/restart still require device/emulator verification. Screen capture remains experimental; it does not recognize charts or validate an instrument/timeframe, so the UI must remain signal-only and return `WAIT` until those inputs are validated.
+- **Android build and JVM tests:** not run. The Sandbox has no Gradle wrapper executable/Gradle installation, Android SDK, `sdkmanager`, Android SDK environment variables, or Kotlin compiler. The Kotlin lifecycle JVM tests are present but unexecuted.
+- **Real Android device:** unavailable; `adb` is absent. Notification permission prompts, MediaProjection consent/revocation, projection resizing, callback races, overlay behavior, process death, and stop/restart still require device/emulator verification. Screen capture remains experimental; it does not recognize charts or validate an instrument/timeframe, so the UI must remain signal-only and return `WAIT` until those inputs are validated.
 - **GitHub Pages build:** no Ruby/Jekyll toolchain is installed. Route/config regression tests passed, but a full Jekyll build/deployment was not run.
 - **Docker image build:** Docker is unavailable. `.dockerignore` exclusions are covered by a regression test, not by a container build.
-- **Current PR CI:** GitHub API returned zero pull requests. The current changes have no PR URL or associated current-fix run links.
+- **Current commit CI:** no open PR exists, and the feature branch's master/PR-filtered workflows did not run for this feature-branch push. No current-fix CI run links are available.
 
-Earlier workflow runs are **not** evidence for this working tree: [Python workflow run 50655019625](https://github.com/lucijk60-cmd/EO2/actions/runs/50655019625) and [Android workflow run 50655019618](https://github.com/lucijk60-cmd/EO2/actions/runs/50655019618) were on the earlier commit `87d3408`, before these local modifications. They must not be represented as tests of the current fixes.
+Earlier workflow runs are **not** evidence for `9f938ba…` or the current worktree: [Python workflow run 50655019625](https://github.com/lucijk60-cmd/EO2/actions/runs/50655019625) and [Android workflow run 50655019618](https://github.com/lucijk60-cmd/EO2/actions/runs/50655019618) were on earlier commit `87d3408`.
+
+## T2 behavior and limitations
+
+The feed now rejects Boolean/fractional timestamps, off-interval starts, duplicate starts, and Boolean/non-finite/non-positive prices, while retaining valid fractional decimal prices. The bridge returns HTTP 503 for stale or incomplete snapshots; analyze responses explicitly remain `WAIT` with `confidence_score: null`. This is deterministic validation of parser and bridge behavior only. It does not establish that Coinbase prices match ExpertOption/OTC quotes, does not validate a 30-minute forecast horizon, and does not enable a directional prediction.
 
 ## Signal-only and product limitations
 
-No automatic order execution, broker authentication, private endpoint access, or credential collection is added. The compatibility facade deliberately fails closed on broker/network/order operations. The signal engine keeps confidence uncalibrated (`None`) and only emits a directional candidate when its documented input checks pass; unvalidated or incomplete chart/data context remains `WAIT`. Screen capture does not itself establish chart readability or instrument identity. Coinbase/public-market data is not established as equivalent to ExpertOption quotes.
+No automatic order execution, broker authentication, private endpoint access, or credential collection is enabled. The compatibility facade deliberately fails closed on broker/network/order operations. The signal engine keeps confidence uncalibrated (`None`) and may produce only a directional *candidate* when its documented input checks pass; unvalidated or incomplete chart/data context remains `WAIT`. Screen capture does not establish chart readability or instrument identity. No prediction accuracy, profitability, or live-trading claim is supported by these tests.
 
 ## Redacted Git-history credential-pattern review
 
-A redacted heuristic scan inspected 122 reachable blob versions without printing or reusing matched values. Token/password-shaped assignment candidates were found in historical baseline commit `24f539cc75e067921dde38ac2333d29ce04213ed`, in `ExpertOptionAPI/api/prebuild/bot/aligator.py`, `ExpertOptionAPI/api/prebuild/bot/rsi.py`, `docs/index.html`, `test1.py`, and `test2.py`. These are **heuristic candidates, not confirmed live credentials**. A current-working-tree scan found no matches for the same common patterns. Dedicated tools such as Gitleaks/TruffleHog were unavailable, so this is not a comprehensive secret scan. History was not rewritten. The repository owner should revoke/rotate any associated credential if it is confirmed valid; do not publish the candidate values.
+A redacted heuristic scan inspected 122 reachable blob versions without printing or reusing matched values. Token/password-shaped assignment candidates were found in historical baseline commit `24f539cc75e067921dde38ac2333d29ce04213ed`, in `ExpertOptionAPI/api/prebuild/bot/aligator.py`, `ExpertOptionAPI/api/prebuild/bot/rsi.py`, `docs/index.html`, `test1.py`, and `test2.py`. These are **heuristic candidates, not confirmed live credentials**. A current-tree scan found no matches for the same common patterns. Dedicated tools such as Gitleaks/TruffleHog were unavailable, so this is not a comprehensive secret scan. History was not rewritten. The repository owner should revoke/rotate any associated credential if it is confirmed valid; candidate values must not be published.
 
-## Change publication status
+## Publication status
 
-The local branch is `manus/signal-only-assistant`; local changes remain uncommitted/unpushed. Remote feature ref remains at `87d3408461b19446cac7e7090aea66d7d3ce1432`; `master` remains at `24f539cc75e067921dde38ac2333d29ce04213ed`. No merge or force-push was performed.
+The previously authorized review-fix commit is published on the remote feature branch at `9f938ba8cbc6e344a2f3c67d4cf8790026d50307`; `master` remains unchanged at `24f539cc75e067921dde38ac2333d29ce04213ed`. The T2 implementation, audit/ticket report, and documentation updates are local and have **not** been committed or pushed. No PR has been opened. No merge or force-push was performed.

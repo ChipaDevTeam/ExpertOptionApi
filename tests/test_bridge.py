@@ -17,6 +17,10 @@ class FakeFeed:
     product_id = "BTC-USD"
     timeframe = "1m"
 
+    def __init__(self, fresh=True, complete=True):
+        self.fresh = fresh
+        self.complete = complete
+
     def fetch(self):
         now = int(datetime.now(timezone.utc).timestamp())
         candles = tuple(
@@ -30,8 +34,8 @@ class FakeFeed:
             interval_seconds=60,
             fetched_at=datetime.now(timezone.utc).isoformat(),
             candles=candles,
-            fresh=True,
-            complete=True,
+            fresh=self.fresh,
+            complete=self.complete,
             quality_notes=("Coinbase public spot data; not an ExpertOption quote.",),
         )
 
@@ -73,6 +77,45 @@ class LocalBridgeTests(unittest.TestCase):
             market = json.loads(response.read())
         self.assertEqual(market["market"]["provider"], PROVIDER_ID)
         self.assertEqual(len(market["market"]["candles"]), 90)
+
+    def test_stale_or_incomplete_snapshots_are_503_and_wait(self):
+        payload = {
+            "capture_active": True,
+            "frame_width": 1080,
+            "frame_height": 2400,
+            "captured_at": datetime.now(timezone.utc).isoformat(),
+        }
+        for fresh, complete in ((False, True), (True, False)):
+            with self.subTest(fresh=fresh, complete=complete):
+                server = create_server(FakeFeed(fresh=fresh, complete=complete), port=0)
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                base = f"http://127.0.0.1:{server.server_port}"
+                try:
+                    with self.assertRaises(HTTPError) as market_error:
+                        urlopen(base + "/v1/market-data", timeout=2)
+                    self.assertEqual(market_error.exception.code, 503)
+                    market_body = json.loads(market_error.exception.read())
+                    self.assertEqual(market_body["status"], "unusable")
+                    self.assertIn("market", market_body)
+
+                    request = Request(
+                        base + "/v1/analyze",
+                        data=json.dumps(payload).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with self.assertRaises(HTTPError) as analyze_error:
+                        urlopen(request, timeout=2)
+                    self.assertEqual(analyze_error.exception.code, 503)
+                    analyze_body = json.loads(analyze_error.exception.read())
+                    self.assertEqual(analyze_body["status"], "market_data_unusable")
+                    self.assertEqual(analyze_body["signal"]["direction"], "WAIT")
+                    self.assertIsNone(analyze_body["signal"]["confidence_score"])
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=2)
 
     def test_mismatched_host_header_is_rejected_for_get_and_post(self):
         request = Request(self.base + "/healthz", headers={"Host": "attacker.example"})

@@ -79,6 +79,16 @@ def create_server(feed: Any, host: str = LOOPBACK_HOST, port: int = DEFAULT_PORT
                 except Exception:
                     self._send_json(503, {"status": "unavailable", "error": "market_data_unavailable"})
                     return
+                if not snapshot.fresh or not snapshot.complete:
+                    self._send_json(
+                        503,
+                        {
+                            "status": "unusable",
+                            "error": "market_snapshot_stale_or_incomplete",
+                            "market": snapshot.to_dict(),
+                        },
+                    )
+                    return
                 self._send_json(200, {"status": "ok", "market": snapshot.to_dict()})
                 return
             self._send_json(404, {"status": "not_found"})
@@ -148,6 +158,23 @@ def create_server(feed: Any, host: str = LOOPBACK_HOST, port: int = DEFAULT_PORT
                     {
                         "status": "market_data_unavailable",
                         "signal": {"direction": "WAIT", "explanation": "No verified fresh market data is available."},
+                    },
+                )
+                return
+
+            if not snapshot.fresh or not snapshot.complete:
+                self._send_json(
+                    503,
+                    {
+                        "status": "market_data_unusable",
+                        "error": "market_snapshot_stale_or_incomplete",
+                        "bridge_api_version": 1,
+                        "signal": {
+                            "direction": "WAIT",
+                            "confidence_score": None,
+                            "explanation": "Market data is stale or incomplete; no directional result is available.",
+                        },
+                        "market": snapshot.summary(),
                     },
                 )
                 return

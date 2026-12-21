@@ -34,6 +34,26 @@ TIMEFRAMES: dict[str, tuple[str, int]] = {
     "1d": ("ONE_DAY", 86400),
 }
 _PRODUCT_ID = re.compile(r"^[A-Z0-9]+(?:-[A-Z0-9]+)+$")
+_INTEGER_TIMESTAMP = re.compile(r"^[0-9]+$")
+
+
+def _parse_timestamp(value: Any) -> int:
+    if isinstance(value, bool):
+        raise ValueError("Boolean timestamp")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and _INTEGER_TIMESTAMP.fullmatch(value):
+        return int(value)
+    raise ValueError("Timestamp must be an integer or a digit-only string")
+
+
+def _parse_price(value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        raise ValueError("Price must be a number or numeric string")
+    price = float(value)
+    if not isfinite(price) or price <= 0:
+        raise ValueError("Price must be finite and positive")
+    return price
 
 
 class FeedUnavailable(RuntimeError):
@@ -164,23 +184,29 @@ class CoinbasePublicFeed:
             raise FeedUnavailable("Public market-data response exceeded the candle limit")
 
         closed: dict[int, Candle] = {}
+        seen_timestamps: set[int] = set()
         for item in payload["candles"]:
             if not isinstance(item, dict):
                 raise FeedUnavailable("Public market-data candle had an invalid shape")
             try:
-                timestamp = int(item["start"])
-                open_price = float(item["open"])
-                high = float(item["high"])
-                low = float(item["low"])
-                close = float(item["close"])
+                timestamp = _parse_timestamp(item["start"])
+                open_price = _parse_price(item["open"])
+                high = _parse_price(item["high"])
+                low = _parse_price(item["low"])
+                close = _parse_price(item["close"])
             except (KeyError, TypeError, ValueError, OverflowError) as exc:
                 raise FeedUnavailable("Public market-data candle had invalid numeric fields") from exc
             prices = (open_price, high, low, close)
-            if timestamp < 0 or not all(isfinite(value) and value > 0 for value in prices):
+            if timestamp < 0 or timestamp % self.interval_seconds != 0:
+                raise FeedUnavailable("Public market-data candle timestamp was negative or off-interval")
+            if timestamp > now:
+                raise FeedUnavailable("Public market-data candle timestamp was in the future")
+            if not all(isfinite(value) and value > 0 for value in prices):
                 raise FeedUnavailable("Public market-data candle had non-positive or non-finite values")
+            if timestamp in seen_timestamps:
+                raise FeedUnavailable("Public market-data response contained duplicate candles")
+            seen_timestamps.add(timestamp)
             if timestamp + self.interval_seconds <= now:
-                if timestamp in closed:
-                    raise FeedUnavailable("Public market-data response contained duplicate candles")
                 try:
                     closed[timestamp] = Candle(
                         open=open_price,
