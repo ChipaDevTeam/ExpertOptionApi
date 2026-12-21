@@ -19,20 +19,45 @@ class Candle:
 
     def __post_init__(self) -> None:
         values = (self.open, self.high, self.low, self.close)
-        if not all(isfinite(float(value)) for value in values):
+        if any(isinstance(value, bool) for value in values):
             raise ValueError("Candle prices must be finite numbers")
-        if self.high < self.low or self.high < max(self.open, self.close) or self.low > min(self.open, self.close):
+        try:
+            open_price, high_price, low_price, close_price = (float(value) for value in values)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("Candle prices must be finite numbers") from exc
+        if not all(isfinite(value) for value in (open_price, high_price, low_price, close_price)):
+            raise ValueError("Candle prices must be finite numbers")
+        if high_price < low_price or high_price < max(open_price, close_price) or low_price > min(open_price, close_price):
             raise ValueError("Candle OHLC values are inconsistent")
 
 
 def _period(period: int) -> int:
-    if not isinstance(period, int) or period < 1:
+    if not isinstance(period, int) or isinstance(period, bool) or period < 1:
         raise ValueError("period must be a positive integer")
     return period
 
 
+def _finite_result(value: float, name: str) -> float:
+    if not isfinite(value):
+        raise ValueError(f"{name} produced a non-finite result")
+    return value
+
+
+def _safe_mean(values: Sequence[float], name: str) -> float:
+    try:
+        return _finite_result(mean(values), name)
+    except OverflowError as exc:
+        raise ValueError(f"{name} overflowed") from exc
+
+
 def _finite_values(values: Iterable[float]) -> list[float]:
-    result = [float(value) for value in values]
+    try:
+        raw_values = list(values)
+        if any(isinstance(value, bool) for value in raw_values):
+            raise ValueError("Boolean values are not valid prices")
+        result = [float(value) for value in raw_values]
+    except (TypeError, OverflowError) as exc:
+        raise ValueError("Input values must be finite numbers") from exc
     if not all(isfinite(value) for value in result):
         raise ValueError("Input values must be finite numbers")
     return result
@@ -44,7 +69,7 @@ def sma(values: Sequence[float], period: int) -> tuple[Number, ...]:
     data = _finite_values(values)
     out: list[Number] = [None] * len(data)
     for end in range(period - 1, len(data)):
-        out[end] = mean(data[end - period + 1 : end + 1])
+        out[end] = _safe_mean(data[end - period + 1 : end + 1], "SMA")
     return tuple(out)
 
 
@@ -55,11 +80,11 @@ def ema(values: Sequence[float], period: int) -> tuple[Number, ...]:
     out: list[Number] = [None] * len(data)
     if len(data) < period:
         return tuple(out)
-    current = mean(data[:period])
+    current = _safe_mean(data[:period], "EMA")
     out[period - 1] = current
     alpha = 2.0 / (period + 1.0)
     for index in range(period, len(data)):
-        current = alpha * data[index] + (1.0 - alpha) * current
+        current = _finite_result(alpha * data[index] + (1.0 - alpha) * current, "EMA")
         out[index] = current
     return tuple(out)
 
@@ -71,9 +96,9 @@ def rsi(values: Sequence[float], period: int = 14) -> tuple[Number, ...]:
     out: list[Number] = [None] * len(data)
     if len(data) <= period:
         return tuple(out)
-    deltas = [data[i] - data[i - 1] for i in range(1, len(data))]
-    avg_gain = sum(max(delta, 0.0) for delta in deltas[:period]) / period
-    avg_loss = sum(max(-delta, 0.0) for delta in deltas[:period]) / period
+    deltas = [_finite_result(data[i] - data[i - 1], "RSI") for i in range(1, len(data))]
+    avg_gain = _safe_mean([max(delta, 0.0) for delta in deltas[:period]], "RSI")
+    avg_loss = _safe_mean([max(-delta, 0.0) for delta in deltas[:period]], "RSI")
 
     def value(gain: float, loss: float) -> float:
         if gain == 0.0 and loss == 0.0:
@@ -82,20 +107,22 @@ def rsi(values: Sequence[float], period: int = 14) -> tuple[Number, ...]:
             return 100.0
         if gain == 0.0:
             return 0.0
-        rs = gain / loss
-        return 100.0 - 100.0 / (1.0 + rs)
+        scale = max(gain, loss)
+        scaled_gain, scaled_loss = gain / scale, loss / scale
+        return 100.0 * scaled_gain / (scaled_gain + scaled_loss)
 
     out[period] = value(avg_gain, avg_loss)
     for index in range(period + 1, len(data)):
-        delta = data[index] - data[index - 1]
-        avg_gain = (avg_gain * (period - 1) + max(delta, 0.0)) / period
-        avg_loss = (avg_loss * (period - 1) + max(-delta, 0.0)) / period
+        delta = _finite_result(data[index] - data[index - 1], "RSI")
+        avg_gain = _finite_result(avg_gain + (max(delta, 0.0) - avg_gain) / period, "RSI")
+        avg_loss = _finite_result(avg_loss + (max(-delta, 0.0) - avg_loss) / period, "RSI")
         out[index] = value(avg_gain, avg_loss)
     return tuple(out)
 
 
 def macd(values: Sequence[float], fast: int = 12, slow: int = 26, signal: int = 9):
     """Return MACD, signal, and histogram series, each aligned to input."""
+    fast, slow, signal = _period(fast), _period(slow), _period(signal)
     if fast >= slow:
         raise ValueError("fast period must be less than slow period")
     data = _finite_values(values)
@@ -105,8 +132,9 @@ def macd(values: Sequence[float], fast: int = 12, slow: int = 26, signal: int = 
     compact_indices: list[int] = []
     for index, (a, b) in enumerate(zip(fast_line, slow_line)):
         if a is not None and b is not None:
-            line[index] = a - b
-            compact.append(a - b)
+            difference = _finite_result(a - b, "MACD")
+            line[index] = difference
+            compact.append(difference)
             compact_indices.append(index)
     compact_signal = ema(compact, signal)
     signal_line: list[Number] = [None] * len(data)
@@ -115,7 +143,7 @@ def macd(values: Sequence[float], fast: int = 12, slow: int = 26, signal: int = 
         signal_value = compact_signal[compact_index]
         signal_line[source_index] = signal_value
         if signal_value is not None and line[source_index] is not None:
-            histogram[source_index] = line[source_index] - signal_value
+            histogram[source_index] = _finite_result(line[source_index] - signal_value, "MACD histogram")
     return tuple(line), tuple(signal_line), tuple(histogram)
 
 
@@ -132,9 +160,13 @@ def bollinger(values: Sequence[float], period: int = 20, deviations: float = 2.0
         window = data[index - period + 1 : index + 1]
         avg = middle[index]
         assert avg is not None
-        variance = sum((item - avg) ** 2 for item in window) / period
-        width = deviations * sqrt(variance)
-        upper[index], lower[index] = avg + width, avg - width
+        try:
+            variance = _finite_result(sum((item - avg) * (item - avg) for item in window) / period, "Bollinger variance")
+            width = _finite_result(deviations * sqrt(variance), "Bollinger width")
+            upper[index] = _finite_result(avg + width, "Bollinger upper band")
+            lower[index] = _finite_result(avg - width, "Bollinger lower band")
+        except OverflowError as exc:
+            raise ValueError("Bollinger calculation overflowed") from exc
     return tuple(upper), middle, tuple(lower)
 
 
@@ -147,7 +179,12 @@ def stochastic(candles: Sequence[Candle], period: int = 14, smooth: int = 3):
         window = data[index - period + 1 : index + 1]
         highest = max(c.high for c in window)
         lowest = min(c.low for c in window)
-        k[index] = 50.0 if highest == lowest else 100.0 * (data[index].close - lowest) / (highest - lowest)
+        if highest == lowest:
+            k[index] = 50.0
+        else:
+            denominator = _finite_result(highest - lowest, "Stochastic")
+            numerator = _finite_result(data[index].close - lowest, "Stochastic")
+            k[index] = _finite_result(100.0 * (numerator / denominator), "Stochastic")
     d: list[Number] = [None] * len(data)
     for index in range(len(data)):
         start = index - smooth + 1
@@ -166,11 +203,11 @@ def atr(candles: Sequence[Candle], period: int = 14) -> tuple[Number, ...]:
     true_ranges = []
     for index, candle in enumerate(data):
         previous_close = data[index - 1].close if index else candle.close
-        true_ranges.append(max(candle.high - candle.low, abs(candle.high - previous_close), abs(candle.low - previous_close)))
-    current = mean(true_ranges[:period])
+        true_ranges.append(_finite_result(max(candle.high - candle.low, abs(candle.high - previous_close), abs(candle.low - previous_close)), "ATR"))
+    current = _safe_mean(true_ranges[:period], "ATR")
     out[period - 1] = current
     for index in range(period, len(data)):
-        current = (current * (period - 1) + true_ranges[index]) / period
+        current = _finite_result((current * (period - 1) + true_ranges[index]) / period, "ATR")
         out[index] = current
     return tuple(out)
 
@@ -192,27 +229,27 @@ def adx(candles: Sequence[Candle], period: int = 14) -> tuple[Number, ...]:
         plus_dm.append(up if up > down and up > 0 else 0.0)
         minus_dm.append(down if down > up and down > 0 else 0.0)
         trs.append(max(candle.high - candle.low, abs(candle.high - prev.close), abs(candle.low - prev.close)))
-    smooth_tr = sum(trs[1 : period + 1])
-    smooth_plus = sum(plus_dm[1 : period + 1])
-    smooth_minus = sum(minus_dm[1 : period + 1])
+    smooth_tr = _finite_result(sum(trs[1 : period + 1]), "ADX")
+    smooth_plus = _finite_result(sum(plus_dm[1 : period + 1]), "ADX")
+    smooth_minus = _finite_result(sum(minus_dm[1 : period + 1]), "ADX")
     dx_values: list[tuple[int, float]] = []
     for index in range(period, len(data)):
         if index > period:
-            smooth_tr = smooth_tr - smooth_tr / period + trs[index]
-            smooth_plus = smooth_plus - smooth_plus / period + plus_dm[index]
-            smooth_minus = smooth_minus - smooth_minus / period + minus_dm[index]
-        plus_di = 0.0 if smooth_tr == 0 else 100.0 * smooth_plus / smooth_tr
-        minus_di = 0.0 if smooth_tr == 0 else 100.0 * smooth_minus / smooth_tr
+            smooth_tr = _finite_result(smooth_tr - smooth_tr / period + trs[index], "ADX")
+            smooth_plus = _finite_result(smooth_plus - smooth_plus / period + plus_dm[index], "ADX")
+            smooth_minus = _finite_result(smooth_minus - smooth_minus / period + minus_dm[index], "ADX")
+        plus_di = 0.0 if smooth_tr == 0 else 100.0 * (smooth_plus / smooth_tr)
+        minus_di = 0.0 if smooth_tr == 0 else 100.0 * (smooth_minus / smooth_tr)
         denom = plus_di + minus_di
         dx = 0.0 if denom == 0 else 100.0 * abs(plus_di - minus_di) / denom
         dx_values.append((index, dx))
     if len(dx_values) < period:
         return tuple(out)
-    current = mean(value for _, value in dx_values[:period])
+    current = _safe_mean([value for _, value in dx_values[:period]], "ADX")
     start_index = dx_values[period - 1][0]
     out[start_index] = current
     for index, dx in dx_values[period:]:
-        current = (current * (period - 1) + dx) / period
+        current = _finite_result((current * (period - 1) + dx) / period, "ADX")
         out[index] = current
     return tuple(out)
 

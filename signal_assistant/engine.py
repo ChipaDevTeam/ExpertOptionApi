@@ -56,10 +56,16 @@ class SignalEngine:
     """Calculate candidate signals from validated values; never place orders."""
 
     def __init__(self, min_history: int = 35, max_atr_fraction: float = 0.03) -> None:
-        if min_history < 26:
+        if not isinstance(min_history, int) or isinstance(min_history, bool) or min_history < 26:
             raise ValueError("min_history must be at least 26")
-        if max_atr_fraction <= 0:
-            raise ValueError("max_atr_fraction must be positive")
+        if isinstance(max_atr_fraction, bool) or not isinstance(max_atr_fraction, (int, float)):
+            raise ValueError("max_atr_fraction must be a positive finite number")
+        try:
+            max_atr_fraction = float(max_atr_fraction)
+        except (OverflowError, ValueError) as exc:
+            raise ValueError("max_atr_fraction must be a positive finite number") from exc
+        if not isfinite(max_atr_fraction) or max_atr_fraction <= 0:
+            raise ValueError("max_atr_fraction must be a positive finite number")
         self.min_history = min_history
         self.max_atr_fraction = max_atr_fraction
 
@@ -85,15 +91,20 @@ class SignalEngine:
         if len(observation.closes) < self.min_history:
             return Signal(direction="WAIT", explanation="There is not enough validated price history.", **base)
         try:
+            if any(isinstance(value, bool) for value in observation.closes):
+                return Signal(direction="WAIT", explanation="Price history contains invalid Boolean values.", **base)
             values = tuple(float(value) for value in observation.closes)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return Signal(direction="WAIT", explanation="Price history contains invalid values.", **base)
         if any(not isfinite(value) or value <= 0 for value in values):
             return Signal(direction="WAIT", explanation="Price history contains invalid or non-positive values.", **base)
 
-        current_trend = trend(values)
-        rsi_values = rsi(values, 14)
-        macd_line, macd_signal, macd_hist = macd(values)
+        try:
+            current_trend = trend(values)
+            rsi_values = rsi(values, 14)
+            macd_line, macd_signal, macd_hist = macd(values)
+        except (TypeError, ValueError, OverflowError):
+            return Signal(direction="WAIT", explanation="Indicator arithmetic is invalid or overflowed.", **base)
         latest_rsi = rsi_values[-1]
         latest_hist = macd_hist[-1]
         latest_macd = macd_line[-1]
@@ -119,10 +130,15 @@ class SignalEngine:
             return Signal(direction="WAIT", trend_direction=current_trend, explanation="Measured volatility context is missing or too short.", **{k:v for k,v in base.items() if k != "trend_direction"})
         if abs(observation.candles[-1].close - values[-1]) > max(1e-8, abs(values[-1]) * 1e-5):
             return Signal(direction="WAIT", trend_direction=current_trend, explanation="Candle and close-series observations do not match.", **{k:v for k,v in base.items() if k != "trend_direction"})
-        volatility = atr(observation.candles, 14)[-1]
+        try:
+            volatility = atr(observation.candles, 14)[-1]
+        except (TypeError, ValueError, OverflowError):
+            return Signal(direction="WAIT", trend_direction=current_trend, explanation="ATR risk measurement is invalid or overflowed.", **{k:v for k,v in base.items() if k != "trend_direction"})
         if volatility is None or not isfinite(volatility):
             return Signal(direction="WAIT", trend_direction=current_trend, explanation="ATR risk measurement is unavailable.", **{k:v for k,v in base.items() if k != "trend_direction"})
         fraction = volatility / values[-1]
+        if not isfinite(fraction):
+            return Signal(direction="WAIT", trend_direction=current_trend, explanation="ATR risk fraction is non-finite.", **{k:v for k,v in base.items() if k != "trend_direction"})
         risk = "HIGH" if fraction >= self.max_atr_fraction else "NORMAL"
         if risk == "HIGH":
             return Signal(direction="WAIT", trend_direction=current_trend, market_condition="HIGH_VOLATILITY", risk_level=risk, explanation="Measured ATR exceeds the configured risk threshold.", **{k:v for k,v in base.items() if k not in ("trend_direction", "market_condition", "risk_level")})

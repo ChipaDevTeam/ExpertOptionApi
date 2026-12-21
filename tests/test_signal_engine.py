@@ -32,6 +32,17 @@ class IndicatorTests(unittest.TestCase):
         self.assertEqual(result[13], 2.0)
         self.assertTrue(math.isfinite(result[-1]))
 
+    def test_atr_rejects_boolean_period(self):
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            atr([Candle(10, 11, 9, 10)], True)
+
+    def test_extreme_finite_prices_cannot_emit_non_finite_indicator_values(self):
+        with self.assertRaisesRegex(ValueError, "non-finite|overflowed"):
+            atr([Candle(0.0, 1e308, -1e308, 0.0)], 1)
+        with self.assertRaisesRegex(ValueError, "non-finite|overflowed"):
+            from signal_assistant.indicators import stochastic
+            stochastic([Candle(0.0, 1e308, -1e308, 0.0)], period=1)
+
 
 class SignalEngineTests(unittest.TestCase):
     def setUp(self):
@@ -90,9 +101,23 @@ class SignalEngineTests(unittest.TestCase):
         signal = self.engine.analyze(Observation(prices, self.timestamp, "EUR/USD", "1m", True, True))
         self.assertEqual(signal.direction, "WAIT")
 
+    def test_boolean_close_series_returns_wait(self):
+        prices = tuple(float(i + 1) for i in range(39)) + (True,)
+        signal = self.engine.analyze(Observation(prices, self.timestamp, "EUR/USD", "1m", True, True))
+        self.assertEqual(signal.direction, "WAIT")
+
     def test_observation_requires_timezone(self):
         with self.assertRaises(ValueError):
             Observation(tuple(range(40)), "2026-12-20T12:00:00", "EUR/USD", "1m", True, True)
+
+    def test_invalid_atr_thresholds_are_rejected(self):
+        for threshold in (float("nan"), float("inf"), 0.0, True, 10 ** 309):
+            with self.subTest(threshold=threshold), self.assertRaisesRegex(ValueError, "positive finite"):
+                SignalEngine(max_atr_fraction=threshold)
+
+    def test_boolean_minimum_history_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "min_history"):
+            SignalEngine(min_history=True)
 
 
 if __name__ == "__main__":

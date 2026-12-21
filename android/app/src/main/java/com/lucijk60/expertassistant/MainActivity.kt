@@ -1,8 +1,10 @@
 package com.lucijk60.expertassistant
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
@@ -32,13 +34,29 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
+    private var captureRequestPending = false
+
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            launchCaptureConsent()
+        } else {
+            captureRequestPending = false
+            CaptureState.update(false, "Notification permission is required for visible screen capture; enable it and retry")
+        }
+    }
+
     private val captureConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        captureRequestPending = false
         val data = result.data
         if (result.resultCode == Activity.RESULT_OK && data != null) {
-            val serviceIntent = Intent(this, ProjectionService::class.java)
-                .putExtra(ProjectionService.EXTRA_RESULT_CODE, result.resultCode)
-                .putExtra(ProjectionService.EXTRA_RESULT_DATA, data)
-            ContextCompat.startForegroundService(this, serviceIntent)
+            try {
+                val serviceIntent = Intent(this, ProjectionService::class.java)
+                    .putExtra(ProjectionService.EXTRA_RESULT_CODE, result.resultCode)
+                    .putExtra(ProjectionService.EXTRA_RESULT_DATA, data)
+                ContextCompat.startForegroundService(this, serviceIntent)
+            } catch (_: SecurityException) {
+                CaptureState.update(false, "Android rejected screen capture setup; check notification and capture permissions")
+            }
         } else {
             CaptureState.update(false, "Capture permission was not granted")
         }
@@ -60,13 +78,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (CaptureState.isCapturing && !hasNotificationPermission()) {
+            stopAll()
+            CaptureState.update(false, "Notification permission was revoked; capture stopped")
+        }
+    }
+
+    private fun hasNotificationPermission(): Boolean =
+        !NotificationPermissionPolicy.requiresRuntimePermission(Build.VERSION.SDK_INT) ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
     private fun requestCapture() {
+        if (CaptureState.isCapturing || captureRequestPending) return
+        captureRequestPending = true
+        if (NotificationPermissionPolicy.requiresRuntimePermission(Build.VERSION.SDK_INT) && !hasNotificationPermission()) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            launchCaptureConsent()
+        }
+    }
+
+    private fun launchCaptureConsent() {
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         captureConsent.launch(manager.createScreenCaptureIntent())
     }
 
     private fun stopAll() {
-        stopService(Intent(this, ProjectionService::class.java).setAction(ProjectionService.ACTION_STOP))
+        captureRequestPending = false
+        stopService(Intent(this, ProjectionService::class.java))
         stopService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_STOP))
         CaptureState.update(false, "Stopped by user")
     }
@@ -108,7 +149,7 @@ private fun AssistantDashboard(
                 Text("Current signal", style = MaterialTheme.typography.titleMedium)
                 Text(CaptureState.signal, color = Color(0xFFFFC857), style = MaterialTheme.typography.headlineMedium)
                 Text("Confidence: not calibrated", color = Color.Gray)
-                Text("${CaptureState.status}", color = Color.DarkGray)
+                Text(CaptureState.status, color = Color.DarkGray)
             }
         }
         Text("Screen capture is requested through Android's system consent dialog. Frames are not saved or uploaded by this app.", color = Color(0xFFCBD5E1))
@@ -121,7 +162,7 @@ private fun AssistantDashboard(
             Button(onClick = onStartOverlay) { Text("Show WAIT overlay") }
         }
         Spacer(modifier = Modifier.height(4.dp))
-        Text("Chart recognition is not implemented yet. The app will remain at WAIT until the chart is validated.", color = Color(0xFFFFC857))
+        Text("Screen capture is experimental. Chart recognition is not implemented; the app remains at WAIT.", color = Color(0xFFFFC857))
         Text("Every trading decision and action remains with you in the broker app.", color = Color(0xFFCBD5E1))
     }
 }

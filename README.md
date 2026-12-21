@@ -14,7 +14,7 @@ A signal-only analysis project for manually observing trading charts. The assist
 - `docs/market-data-provider.md`: Coinbase public candle API scope, data-quality policy, and bridge boundary.
 - `docs/gemini-provider.md`: optional Gemini setup and data-handling notes.
 
-Legacy ExpertOption API code is retained for auditability but network and order-entry paths are disabled. It is unofficial, unsupported, and must not be used to access accounts or private endpoints.
+The original `ExpertOptionAPI` distribution name and `ExpertOptionAPI.expert` import surface are retained for compatibility, while every legacy broker/network/order entry point fails closed. The independent `signal_assistant` package is also included in that distribution and performs local signal-only analysis. The unofficial legacy API must not be used to access accounts or private endpoints.
 
 ## Python setup
 
@@ -52,7 +52,7 @@ The bridge binds only to `127.0.0.1:8765`. Check `http://127.0.0.1:8765/healthz`
 
 Open the `android/` directory in Android Studio with JDK 17 and Android SDK 35 installed, then build the `app` module. Grant screen-capture permission only through Android's system dialog. Capture runs in a foreground service, frames are inspected in memory and closed, and the user can stop the service from the app or its notification. Revoking capture permission ends the session. Overlay use separately requires the Android “Display over other apps” permission.
 
-**The current frame-quality gate checks dimensions/buffer availability only; it does not recognize charts.** No screenshot is saved or uploaded; the Android bridge sends only metadata to a same-device Python service. The overlay only displays `WAIT`; its design and lifecycle are still preliminary. This repository currently has no Gradle wrapper, and the local environment has no Android SDK, so no local APK build or device lifecycle test is claimed. GitHub Actions builds and tests the Android project.
+**Screen capture remains experimental.** The current frame-quality gate checks dimensions/buffer availability only; it does not recognize charts. No screenshot is saved or uploaded; the Android bridge sends only metadata to a same-device Python service. The overlay only displays `WAIT`; chart recognition and validated price extraction are not implemented. See [Android capture status](docs/android-capture.md) for untested scenarios. This repository currently has no Gradle wrapper, and the local environment has no Android SDK, so no local APK build or device lifecycle test is claimed. GitHub Actions builds and tests the Android project.
 
 ## Safety and limitations
 

@@ -1,6 +1,9 @@
 import tempfile
+import sys
+import types
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from signal_assistant.engine import Signal
 from signal_assistant.journal import SignalJournal
@@ -60,6 +63,23 @@ class ProviderTests(unittest.TestCase):
         provider = GeminiProvider(api_key="x", model=None)
         with self.assertRaises(ProviderNotConfigured):
             provider.explain(sample_signal())
+
+    def test_gemini_interactions_contract_uses_create_and_nonstored_request(self):
+        interactions = types.SimpleNamespace(create=Mock(return_value=types.SimpleNamespace(output_text="Human-readable explanation")))
+        client = types.SimpleNamespace(interactions=interactions)
+        genai = types.ModuleType("google.genai")
+        genai.Client = Mock(return_value=client)
+        google = types.ModuleType("google")
+        google.genai = genai
+        provider = GeminiProvider(api_key="test-only", model="test-model")
+
+        with patch.dict(sys.modules, {"google": google, "google.genai": genai}):
+            self.assertEqual(provider.explain(sample_signal()), "Human-readable explanation")
+
+        genai.Client.assert_called_once_with(api_key="test-only")
+        interactions.create.assert_called_once()
+        self.assertEqual(interactions.create.call_args.kwargs["model"], "test-model")
+        self.assertFalse(interactions.create.call_args.kwargs["store"])
 
 
 if __name__ == "__main__":

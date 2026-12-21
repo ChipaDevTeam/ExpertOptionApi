@@ -1,6 +1,7 @@
 """Local SQLite journal for signal records; does not store credentials or screenshots."""
 from __future__ import annotations
 
+from contextlib import closing
 import json
 import sqlite3
 from pathlib import Path
@@ -11,9 +12,10 @@ from .engine import Signal
 
 class SignalJournal:
     def __init__(self, database_path: str | Path) -> None:
-        self.database_path = str(database_path)
+        # Resolve relative paths now, so later cwd changes cannot redirect the journal.
+        self.database_path = str(Path(database_path).expanduser().resolve())
         Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS signals (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,7 +44,7 @@ class SignalJournal:
     def record(self, signal: Signal) -> int:
         if signal.direction not in {"CALL", "PUT", "WAIT"}:
             raise ValueError("Only CALL, PUT, or WAIT signals may be recorded")
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             cursor = connection.execute("""
                 INSERT INTO signals (
                     timestamp, direction, asset_name, timeframe, confidence_score,
@@ -62,7 +64,7 @@ class SignalJournal:
             raise ValueError("outcome must be CORRECT, INCORRECT, or UNRESOLVED")
         if not evaluation_rule or not evaluation_rule.strip():
             raise ValueError("A documented evaluation_rule is required")
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             cursor = connection.execute(
                 "UPDATE signals SET outcome = ?, evaluation_rule = ? WHERE id = ?",
                 (outcome, evaluation_rule.strip(), signal_id),
@@ -71,9 +73,9 @@ class SignalJournal:
                 raise KeyError(f"Signal {signal_id} does not exist")
 
     def recent(self, limit: int = 100) -> list[dict]:
-        if not isinstance(limit, int) or limit < 1 or limit > 1000:
+        if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1 or limit > 1000:
             raise ValueError("limit must be between 1 and 1000")
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             rows = connection.execute("SELECT * FROM signals ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         result = []
         for row in rows:
@@ -85,7 +87,7 @@ class SignalJournal:
 
     def verified_accuracy(self) -> Optional[float]:
         """Return accuracy only for resolved outcomes with explicit evaluation rules."""
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             rows = connection.execute("SELECT outcome FROM signals WHERE evaluation_rule IS NOT NULL AND outcome IN ('CORRECT','INCORRECT')").fetchall()
         if not rows:
             return None

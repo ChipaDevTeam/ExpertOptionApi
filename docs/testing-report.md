@@ -1,19 +1,39 @@
-# Testing report
+# Testing report — current local review fixes
 
-## Verified in the local sandbox
+## Repository and run scope
 
-At the latest run, the offline Python suite completed with **45 passed**. `compileall` completed for `signal_assistant`, `tests`, and `ExpertOptionAPI`. A Python source distribution built successfully with `python -m build --sdist`, and `git diff --check` reported no whitespace errors.
+These results cover the current, uncommitted working-tree changes on `manus/signal-only-assistant`, based on commit `87d3408461b19446cac7e7090aea66d7d3ce1432`. They are local Sandbox results; the changes have not been committed or pushed, and no pull request currently exists. Therefore no CI run can verify this exact working tree.
 
-Coverage includes SMA, EMA, RSI, MACD, Bollinger Bands, stochastic, ATR, ADX, support/resistance, trend, doji/engulfing patterns, multi-timeframe trend agreement, price-action swing structure, signal WAIT gates, uncalibrated confidence, required ATR risk context, high-volatility WAIT, non-finite data rejection, SQLite journaling and documented outcomes, missing Gemini configuration, and fail-closed legacy order/network entry points.
+## Verified locally
 
-Feed and bridge tests use deterministic fake responses; the automated suite makes no external network calls. Coverage now also asserts numeric Unix-second query parameters and documented timeframe granularities, rejects mismatched HTTP `Host` headers on both GET and POST, and verifies that a mocked directional candidate is canonicalized to `WAIT` with `confidence_score: null`, feed-sourced metadata, no supporting indicators, and unknown trend/risk fields. A separate read-only smoke test fetched 35 fresh, complete `BTC-USD` one-minute Coinbase public candles, then exercised `/healthz`, `/v1/market-data`, and `/v1/analyze`; the analysis response was `WAIT` and reported `pixels_received: false`. After the final hardening changes, a second local-only smoke test using a deterministic fake feed verified canonical `WAIT`, metadata-only behavior, and rejection of mismatched GET/POST `Host` headers, without another external feed request. No Gemini request was made. Coinbase spot is not an ExpertOption quote and is not used to evaluate trading outcomes.
+- `.venv/bin/python -m pytest -q` using Python **3.12.3**: **66 passed**.
+- `python3.12 -m compileall -q signal_assistant tests ExpertOptionAPI`: passed.
+- `python3.12 -m build --sdist`: passed.
+- `python3.12 setup.py --name --version`: `ExpertOptionAPI`, `0.8.0`.
+- Inspected the built source archive and confirmed it contains both the `ExpertOptionAPI` and `signal_assistant` packages.
+- `git diff --check`: passed.
 
-## Android verification status
+The suite includes regression coverage for the legacy package identity/API signatures and fail-closed behavior; indicator and ATR validation; NaN, Boolean and overflow-sensitive inputs; signal `WAIT` guards; SQLite connection/path behavior; Gemini client-call shape; Android source permission/session contracts; Jekyll/Pages route configuration; and CI branch filters. Gemini and feed-related tests use fakes/mocks; this run did not make broker, trading, or Gemini API calls.
 
-Local Android build could not be run: the sandbox has Java 21 but no `gradle`, `sdkmanager`, `ANDROID_HOME`, or `ANDROID_SDK_ROOT`. The pushed implementation commit `db758ef` passed the [Python tests workflow](https://github.com/lucijk60-cmd/EO2/actions/runs/50654493963) on Python 3.10 and 3.12, including tests, compile checks, and source-distribution build. Its [Android build workflow](https://github.com/lucijk60-cmd/EO2/actions/runs/50654493972) passed JVM tests and debug APK assembly and uploaded artifact `EO2-debug-apk-db758ef2f7f97f89771985965b3ed1f8940a6bf7` (workflow retention: 14 days). This is a CI debug build, not a signed release APK. Both runs emitted non-blocking GitHub Actions runtime/deprecation warnings.
+## Not verified for these current changes
 
-No Android device/emulator test has verified MediaProjection consent, foreground notification controls, revocation cleanup, loopback networking, overlay permission, process death, or stop/restart behavior. The only Android unit test currently covers the basic frame dimension/buffer gate. That gate does not detect charts, candles, asset names, timeframes, payout, or market direction. The Android UI intentionally remains at WAIT.
+- **Python 3.10:** not run locally; only Python 3.12.3 is available in the Sandbox.
+- **Android build and JVM tests:** not run. The Sandbox has no Gradle wrapper executable/Gradle installation, Android SDK, `sdkmanager`, Android SDK environment variables, or Kotlin compiler. The new Kotlin lifecycle JVM tests are present but unexecuted.
+- **Real Android device:** unavailable; only the Sandbox environment is listed and `adb` is absent. Notification permission prompts, MediaProjection consent/revocation, projection resizing, callback races, overlay behavior, process death, and stop/restart still require device/emulator verification. Screen capture remains experimental; it does not recognize charts or validate an instrument/timeframe, so the UI must remain signal-only and return `WAIT` until those inputs are validated.
+- **GitHub Pages build:** no Ruby/Jekyll toolchain is installed. Route/config regression tests passed, but a full Jekyll build/deployment was not run.
+- **Docker image build:** Docker is unavailable. `.dockerignore` exclusions are covered by a regression test, not by a container build.
+- **Current PR CI:** GitHub API returned zero pull requests. The current changes have no PR URL or associated current-fix run links.
 
-## Not yet tested or implemented
+Earlier workflow runs are **not** evidence for this working tree: [Python workflow run 50655019625](https://github.com/lucijk60-cmd/EO2/actions/runs/50655019625) and [Android workflow run 50655019618](https://github.com/lucijk60-cmd/EO2/actions/runs/50655019618) were on the earlier commit `87d3408`, before these local modifications. They must not be represented as tests of the current fixes.
 
-Computer vision and image recognition are not implemented. Multi-timeframe calculations are a standalone helper and are not yet wired into the signal engine or Android app. Coinbase candles are not mapped to ExpertOption instruments and do not establish broker-price equivalence. The signal journal has no verified outcome feed, backtester, forward/demo evaluation service, dashboard, or error-analysis UI. Confidence is intentionally `None` until calibration with documented historical testing is available.
+## Signal-only and product limitations
+
+No automatic order execution, broker authentication, private endpoint access, or credential collection is added. The compatibility facade deliberately fails closed on broker/network/order operations. The signal engine keeps confidence uncalibrated (`None`) and only emits a directional candidate when its documented input checks pass; unvalidated or incomplete chart/data context remains `WAIT`. Screen capture does not itself establish chart readability or instrument identity. Coinbase/public-market data is not established as equivalent to ExpertOption quotes.
+
+## Redacted Git-history credential-pattern review
+
+A redacted heuristic scan inspected 122 reachable blob versions without printing or reusing matched values. Token/password-shaped assignment candidates were found in historical baseline commit `24f539cc75e067921dde38ac2333d29ce04213ed`, in `ExpertOptionAPI/api/prebuild/bot/aligator.py`, `ExpertOptionAPI/api/prebuild/bot/rsi.py`, `docs/index.html`, `test1.py`, and `test2.py`. These are **heuristic candidates, not confirmed live credentials**. A current-working-tree scan found no matches for the same common patterns. Dedicated tools such as Gitleaks/TruffleHog were unavailable, so this is not a comprehensive secret scan. History was not rewritten. The repository owner should revoke/rotate any associated credential if it is confirmed valid; do not publish the candidate values.
+
+## Change publication status
+
+The local branch is `manus/signal-only-assistant`; local changes remain uncommitted/unpushed. Remote feature ref remains at `87d3408461b19446cac7e7090aea66d7d3ce1432`; `master` remains at `24f539cc75e067921dde38ac2333d29ce04213ed`. No merge or force-push was performed.
