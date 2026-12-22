@@ -20,6 +20,8 @@ setup(
     extras_require={
         # Google documents Interactions support from google-genai 2.3.0.
         "gemini": ["google-genai>=2.3.0,<4"],
+        # Optional backend-only tick ingestion; never bundled into Android.
+        "live-market-data": ["websockets>=14,<16"],
         "test": ["pytest>=8,<9"],
     },
     license="MIT",
