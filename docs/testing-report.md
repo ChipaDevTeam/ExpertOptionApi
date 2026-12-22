@@ -2,9 +2,9 @@
 
 ## Repository and authorization status
 
-The feature-branch baseline is `c93b7a9470a403b925656b0f430d90a245632294` on `manus/signal-only-assistant`. The implementation was committed as `c39218c0770acc7ad52d11b2a9bc2b0401c6a52c`; a workflow-YAML correction was committed as `fec7c6d0d2f53b21ac68c4c5bf3767ed6467a862`. Both are pushed to the existing branch. [PR #1](https://github.com/lucijk60-cmd/EO2/pull/1) targets `master` and is open, but GitHub reports it `DIRTY` due to a `docs/index.html` conflict with remote `master` at `7bacbe0190cc9a9cda61aa87ec5acfbd8f960fc1` (the independent change authored by `Ppf_online`). This work did not modify that master change or merge into master; no force-push was performed.
+The feature branch is `manus/signal-only-assistant`. The chart-vision implementation is in `c39218c`; workflow-YAML repair in `fec7c6d`; and the current merge commit is `cc93155ff1016af6d183fbd040dea96bea04d6ad`, with parents `d99bf44` and independent master commit `7bacbe0190cc9a9cda61aa87ec5acfbd8f960fc1`. The conflict in `docs/index.html` was resolved preserving the master redesign and the branch’s documentation links. [PR #1](https://github.com/lucijk60-cmd/EO2/pull/1) remains open; no PR merge to master or force-push occurred.
 
-The Python and Android CI workflows are configured for `master` pushes and PRs targeting `master`. Workflow source-contract tests and local PyYAML parsing pass after the YAML correction. GitHub has not reported PR checks for PR #1; the merge conflict remains unresolved.
+For merge head `cc93155`, GitHub Actions [Python workflow 51034302408](https://github.com/lucijk60-cmd/EO2/actions/runs/51034302408) passed on Python 3.10 and 3.12, and its secret-scoped text-only Gemini smoke step succeeded. [Android workflow 51034302352](https://github.com/lucijk60-cmd/EO2/actions/runs/51034302352) failed before unit tests or APK assembly because Maven Central returned HTTP 429 for dependency downloads. The PR currently has no merge conflict; its check state is not all-green due to the Android failure.
 
 ## Verified locally
 
@@ -21,7 +21,7 @@ The vision tests use a tiny PNG fixture and a mocked SDK response; they validate
 
 `GEMINI_API_KEY` is read only by Python backend code. The Actions job injects `${{ secrets.GEMINI_API_KEY }}` only into its dedicated secret-check and fixed-prompt smoke steps, requests `store=false`, and suppresses the response and raw errors. The secret was checked for presence in this Sandbox and is absent; its value was not read or printed.
 
-**Live Gemini connectivity remains unverified.** Push run [51030295865](https://github.com/lucijk60-cmd/EO2/actions/runs/51030295865) on commit `c39218c` failed before creating any jobs; its check suite contained zero check runs and GitHub reported a workflow-file issue. The invalid plain YAML scalar was corrected in `fec7c6d`, and local YAML parsing now passes. GitHub still reports no PR checks for PR #1 while its merge conflict is unresolved. Thus neither the smoke job nor any live Gemini request has run. A successful mocked test is not evidence of connectivity.
+The Sandbox does not contain the key. On GitHub Actions, the repository-secret presence check passed without printing its value; the dedicated job then made the fixed, non-stored, text-only request. It logged: “Gemini connectivity succeeded; fixed text-only request, response content suppressed.” This validates live text API connectivity for that CI run only. No chart image was submitted and no visual analysis was performed. The earlier pre-job failure [51030295865](https://github.com/lucijk60-cmd/EO2/actions/runs/51030295865) was due to malformed YAML, corrected in `fec7c6d`.
 
 ## Chart-vision slice: implemented boundary vs. not implemented
 
@@ -31,9 +31,9 @@ The new adapter is **not** connected to the Android bridge, screen-capture pixel
 
 ## Remaining verification and product limits
 
-- **Python 3.10:** not run locally; only Python 3.12.3 is available.
-- **Android build/JVM tests/device:** not run; Gradle, Android SDK, Kotlin compiler, `adb`, and a device/emulator are unavailable. Screen capture remains experimental and currently discards frame pixels; Android still sends metadata only to a loopback bridge.
-- **GitHub Actions:** no PR checks have run for PR #1. The only run on the initial pushed commit is the failed pre-job run above; no Gemini call occurred. Local PyYAML parsing passes after the correction; `actionlint`, Ruby, and `yq` remain unavailable, and local parsing does not prove GitHub executed the workflow.
+- **Python 3.10:** remote GitHub Actions passed all **86 tests** on the PR merge head; Python 3.12 remote Actions also passed all **86 tests**. Locally, only Python 3.12.3 was used.
+- **Android build/JVM tests/device:** Android CI attempted unit tests and debug APK assembly but dependency resolution was blocked by Maven Central HTTP 429 responses; no APK was produced. No local Android toolchain or device/emulator is available. Screen capture remains experimental and currently discards frame pixels; Android still sends metadata only to a loopback bridge.
+- **GitHub Actions:** Python tests, source-distribution builds, and live text-only Gemini connectivity passed in [run 51034302408](https://github.com/lucijk60-cmd/EO2/actions/runs/51034302408). Android remains failed due to dependency-host rate limiting in [run 51034302352](https://github.com/lucijk60-cmd/EO2/actions/runs/51034302352). Local PyYAML parsing passes after the workflow correction; `actionlint`, Ruby, and `yq` remain unavailable.
 - **Pages/Docker:** Jekyll and Docker builds were not run; route/config and ignore-pattern tests remain local evidence only.
 - **Prediction:** there is no validated 30-second data source or calibrated confidence. No ExpertOption prediction capability, predictive accuracy, profitability, or real chart-vision performance is claimed. Signal-only mode remains in force; unknown or insufficient evidence must remain `WAIT` with confidence `null`.
 
