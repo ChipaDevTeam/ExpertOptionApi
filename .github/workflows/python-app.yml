@@ -59,7 +59,8 @@ jobs:
           fi
       - name: Skip external request when the secret is unavailable
         if: steps.gemini-secret.outputs.configured == 'false'
-        run: echo "Skipped: repository secret GEMINI_API_KEY is not available to this workflow run."
+        run: |
+          echo "Skipped: repository secret GEMINI_API_KEY is not available to this workflow run."
       - name: Run non-stored, text-only Gemini connectivity check
         if: steps.gemini-secret.outputs.configured == 'true'
         env:
