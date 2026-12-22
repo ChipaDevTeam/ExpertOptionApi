@@ -2,9 +2,9 @@
 
 ## Scope and review-comment limitation
 
-No pull request was returned by the GitHub PR check, and no verbatim reviewer comments were available. The response below addresses the ten review requirements supplied in the task; it does **not** invent or quote reviewer comments. Because there is no current PR, current-fix PR CI links do not exist.
+No verbatim reviewer comments were available. The response below addresses the ten review requirements supplied in the task; it does **not** invent or quote reviewer comments. PR #1 is now open, but GitHub reports no PR checks yet because the branch has a merge conflict; current-fix CI links therefore remain unavailable.
 
-The review-fix code was committed as `9f938ba8cbc6e344a2f3c67d4cf8790026d50307`, and the first T2 slice was committed as `c93b7a9470a403b925656b0f430d90a245632294`; both are on `manus/signal-only-assistant`. The remote feature ref remains at `c93b7a…`. Remote `master` has since advanced independently to `7bacbe0190cc9a9cda61aa87ec5acfbd8f960fc1` (a `docs/index.html` change by `Ppf_online`); this work did not make that commit or merge into master. T2 follow-up, Gemini smoke changes, and the backend chart-vision adapter remain local and uncommitted. No PR exists.
+The review-fix code was committed as `9f938ba8cbc6e344a2f3c67d4cf8790026d50307`, and the first T2 slice was committed as `c93b7a9470a403b925656b0f430d90a245632294`; both are on `manus/signal-only-assistant`. The current slice is `c39218c0770acc7ad52d11b2a9bc2b0401c6a52c` with workflow-YAML repair `fec7c6d0d2f53b21ac68c4c5bf3767ed6467a862`, pushed to the same branch. [PR #1](https://github.com/lucijk60-cmd/EO2/pull/1) targets `master`. Remote `master` has advanced independently to `7bacbe0190cc9a9cda61aa87ec5acfbd8f960fc1`; `docs/index.html` conflicts with its independent change. No merge into master or force-push occurred.
 
 ## 1. Preserve `ExpertOptionAPI` compatibility and separate the signal-only assistant
 
@@ -64,7 +64,7 @@ The review-fix code was committed as `9f938ba8cbc6e344a2f3c67d4cf8790026d50307`,
 
 **Evidence and tests.** The official [Gemini API Interactions overview](https://ai.google.dev/gemini-api/docs/interactions-overview) documents Python `google-genai` 2.3.0+ support; Google's [model catalog](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) lists `gemini-3.5-flash-lite` as a stable multimodal model. Focused provider/Actions tests: **12 passed**; chart-vision tests: **7 passed**; combined focused run: **19 passed**; current full suite: **86 passed**. Tests mock Gemini; no live API request or chart-image submission was made.
 
-**Limitations.** The Actions workflow is local and has not run; live API connectivity is unverified. The vision adapter is not connected to Android, and no screenshot was uploaded. The Actions secret is not available to Android at runtime. Android needs a separately hosted, authenticated backend with a protected runtime secret store before it can use Gemini vision.
+**Limitations.** Initial push run [51030295865](https://github.com/lucijk60-cmd/EO2/actions/runs/51030295865) failed before creating jobs due to a malformed workflow YAML scalar; that scalar was corrected in commit `fec7c6d` and local PyYAML parsing now passes. PR #1 still has no checks because the branch is `DIRTY` from the `docs/index.html` conflict. Live API connectivity is unverified; no chart screenshot was uploaded. The Actions secret is not available to Android at runtime. Android needs a separately hosted, authenticated backend with a protected runtime secret store before it can use Gemini vision.
 
 ## 6. GitHub Pages Markdown links and rendering
 
@@ -88,7 +88,7 @@ The review-fix code was committed as `9f938ba8cbc6e344a2f3c67d4cf8790026d50307`,
 
 **Tests and results.** CI-contract regression tests passed within the current 86-test suite.
 
-**Limitations.** There is no current PR, so no current-fix run links can be supplied. Earlier runs [Python 50655019625](https://github.com/lucijk60-cmd/EO2/actions/runs/50655019625) and [Android 50655019618](https://github.com/lucijk60-cmd/EO2/actions/runs/50655019618) belong to commit `87d3408` before the local changes and do **not** verify them. Python 3.10 matrix CI and Android CI must run on a PR containing these changes.
+**Limitations.** PR #1 is open but `DIRTY` due to the unrelated master change in `docs/index.html`; GitHub currently reports no PR checks. The sole new run [51030295865](https://github.com/lucijk60-cmd/EO2/actions/runs/51030295865) failed before any job/check ran, so it is not test evidence and did not call Gemini. Earlier runs [Python 50655019625](https://github.com/lucijk60-cmd/EO2/actions/runs/50655019625) and [Android 50655019618](https://github.com/lucijk60-cmd/EO2/actions/runs/50655019618) belong to commit `87d3408` and do **not** verify these changes. Python 3.10 matrix CI, Android CI, and the secret-scoped Gemini smoke test remain unverified.
 
 ## 8. Real-device test or explicit experimental status
 
@@ -118,11 +118,11 @@ The review-fix code was committed as `9f938ba8cbc6e344a2f3c67d4cf8790026d50307`,
 
 **Baseline at exact HEAD `9f938ba8cbc6e344a2f3c67d4cf8790026d50307`.** `.venv/bin/python -m pytest -q` (Python 3.12.3): **66 passed**; `.venv/bin/python -m compileall -q signal_assistant tests ExpertOptionAPI`: passed; `.venv/bin/python -m build --sdist`: passed; archive metadata and both package directories verified. A direct `setup.py --name --version` command could not run because local Python has no `setuptools`; package identity was verified from generated `PKG-INFO` instead.
 
-**Current local worktree (uncommitted, based on `c93b7a9`).** Full Python suite: **86 passed**; focused feed/bridge tests: **24 passed**; focused Gemini/provider and Actions-contract tests: **12 passed**; chart-vision tests: **7 passed** (combined vision/Gemini/Actions focused run: **19 passed**); compileall, sdist build/package inclusion, and `git diff --check`: passed. The sdist contains `signal_assistant/chart_vision.py` and `tests/test_chart_vision.py`.
+**Current pushed branch head `fec7c6d` and PR #1.** Full Python suite: **86 passed**; focused feed/bridge tests: **24 passed**; focused Gemini/provider and Actions-contract tests: **12 passed**; chart-vision tests: **7 passed** (combined vision/Gemini/Actions focused run: **19 passed**); compileall, sdist build/package inclusion, `git diff --check`, and local PyYAML parsing of the corrected workflow: passed. The sdist contains `signal_assistant/chart_vision.py` and `tests/test_chart_vision.py`.
 
-**Not executed.** Live Gemini text or image request, submission of any chart screenshot, Python 3.10 locally, Android build/JVM tests, real Android device test, Jekyll build/deployment, Docker build, or GitHub Actions for these local changes.
+**Not executed.** Live Gemini text or image request, submission of any chart screenshot, GitHub PR checks (the initial push run failed pre-job), Python 3.10 locally, Android build/JVM tests, real Android device test, Jekyll build/deployment, or Docker build.
 
-**PR limitation.** A current GitHub API check returned zero open PRs, so there is no verbatim reviewer-comment list and no current PR CI to link. The feature branch is published, but no PR has been opened. Opening a PR requires separate authorization; this work did not push new changes, merge, or force-push.
+**PR limitation.** PR #1 is open at https://github.com/lucijk60-cmd/EO2/pull/1, targeting `master`; GitHub reports mergeability `DIRTY` due to `docs/index.html`. No merge into master or force-push was performed. No PR checks have run, so no passing remote CI or live Gemini connectivity result is available.
 
 ## Ticket T2 — first implementation slice
 

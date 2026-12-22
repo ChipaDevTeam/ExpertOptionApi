@@ -2,9 +2,9 @@
 
 ## Repository and authorization status
 
-The feature-branch baseline is `c93b7a9470a403b925656b0f430d90a245632294` on `manus/signal-only-assistant`. The current changes—including T2 follow-up, Gemini smoke workflow, and the chart-vision adapter—remain local and uncommitted/unpushed. The remote feature ref remains at `c93b7a9`; no PR is open. Remote `master` advanced independently to `7bacbe0190cc9a9cda61aa87ec5acfbd8f960fc1` (the `docs/index.html` change authored by `Ppf_online`); this work did not make or merge that change. No merge or force-push was performed.
+The feature-branch baseline is `c93b7a9470a403b925656b0f430d90a245632294` on `manus/signal-only-assistant`. The implementation was committed as `c39218c0770acc7ad52d11b2a9bc2b0401c6a52c`; a workflow-YAML correction was committed as `fec7c6d0d2f53b21ac68c4c5bf3767ed6467a862`. Both are pushed to the existing branch. [PR #1](https://github.com/lucijk60-cmd/EO2/pull/1) targets `master` and is open, but GitHub reports it `DIRTY` due to a `docs/index.html` conflict with remote `master` at `7bacbe0190cc9a9cda61aa87ec5acfbd8f960fc1` (the independent change authored by `Ppf_online`). This work did not modify that master change or merge into master; no force-push was performed.
 
-The Python and Android CI workflows are configured for `master` pushes and PRs targeting `master`. Workflow source-contract tests pass, but the local workflow changes have not been published or run.
+The Python and Android CI workflows are configured for `master` pushes and PRs targeting `master`. Workflow source-contract tests and local PyYAML parsing pass after the YAML correction. GitHub has not reported PR checks for PR #1; the merge conflict remains unresolved.
 
 ## Verified locally
 
@@ -21,7 +21,7 @@ The vision tests use a tiny PNG fixture and a mocked SDK response; they validate
 
 `GEMINI_API_KEY` is read only by Python backend code. The Actions job injects `${{ secrets.GEMINI_API_KEY }}` only into its dedicated secret-check and fixed-prompt smoke steps, requests `store=false`, and suppresses the response and raw errors. The secret was checked for presence in this Sandbox and is absent; its value was not read or printed.
 
-**Live Gemini connectivity remains unverified.** The workflow edits are local, so GitHub Actions has not called Gemini. A successful mocked test is not evidence of connectivity. The owner must authorize publishing/opening a PR before that job can run under the current workflow triggers.
+**Live Gemini connectivity remains unverified.** Push run [51030295865](https://github.com/lucijk60-cmd/EO2/actions/runs/51030295865) on commit `c39218c` failed before creating any jobs; its check suite contained zero check runs and GitHub reported a workflow-file issue. The invalid plain YAML scalar was corrected in `fec7c6d`, and local YAML parsing now passes. GitHub still reports no PR checks for PR #1 while its merge conflict is unresolved. Thus neither the smoke job nor any live Gemini request has run. A successful mocked test is not evidence of connectivity.
 
 ## Chart-vision slice: implemented boundary vs. not implemented
 
@@ -33,8 +33,8 @@ The new adapter is **not** connected to the Android bridge, screen-capture pixel
 
 - **Python 3.10:** not run locally; only Python 3.12.3 is available.
 - **Android build/JVM tests/device:** not run; Gradle, Android SDK, Kotlin compiler, `adb`, and a device/emulator are unavailable. Screen capture remains experimental and currently discards frame pixels; Android still sends metadata only to a loopback bridge.
-- **GitHub Actions and workflow parser:** no run exists for these local changes. PyYAML, `actionlint`, Ruby, and `yq` are unavailable; source-contract tests do not prove GitHub parsed or executed the workflow.
+- **GitHub Actions:** no PR checks have run for PR #1. The only run on the initial pushed commit is the failed pre-job run above; no Gemini call occurred. Local PyYAML parsing passes after the correction; `actionlint`, Ruby, and `yq` remain unavailable, and local parsing does not prove GitHub executed the workflow.
 - **Pages/Docker:** Jekyll and Docker builds were not run; route/config and ignore-pattern tests remain local evidence only.
 - **Prediction:** there is no validated 30-second data source or calibrated confidence. No ExpertOption prediction capability, predictive accuracy, profitability, or real chart-vision performance is claimed. Signal-only mode remains in force; unknown or insufficient evidence must remain `WAIT` with confidence `null`.
 
-Earlier runs [Python 50655019625](https://github.com/lucijk60-cmd/EO2/actions/runs/50655019625) and [Android 50655019618](https://github.com/lucijk60-cmd/EO2/actions/runs/50655019618) belong to earlier commit `87d3408` and do **not** verify the current local changes.
+Earlier runs [Python 50655019625](https://github.com/lucijk60-cmd/EO2/actions/runs/50655019625) and [Android 50655019618](https://github.com/lucijk60-cmd/EO2/actions/runs/50655019618) belong to earlier commit `87d3408` and do **not** verify the current changes.
