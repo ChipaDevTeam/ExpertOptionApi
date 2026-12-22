@@ -28,6 +28,27 @@ class GeminiProvider:
         self._api_key = api_key or os.getenv("GEMINI_API_KEY")
         self.model = model or os.getenv("GEMINI_MODEL")
 
+    def check_connectivity(self) -> None:
+        """Verify API access with fixed, non-sensitive text and no stored interaction."""
+        if not self._api_key:
+            raise ProviderNotConfigured("Set GEMINI_API_KEY through a protected runtime secret store.")
+        if not self.model:
+            raise ProviderNotConfigured("Set GEMINI_MODEL to a model enabled for your Google API project.")
+        try:
+            from google import genai
+        except ImportError as exc:
+            raise ProviderNotConfigured("Install the optional google-genai package to enable Gemini.") from exc
+
+        client = genai.Client(api_key=self._api_key)
+        response = client.interactions.create(
+            model=self.model,
+            input="Reply with the exact text: EO2_GEMINI_CONNECTIVITY_OK",
+            store=False,
+        )
+        text = getattr(response, "output_text", None)
+        if not isinstance(text, str) or not text.strip():
+            raise RuntimeError("Gemini returned no text during the connectivity check.")
+
     def explain(self, signal: Signal) -> str:
         if not self._api_key:
             raise ProviderNotConfigured("Set GEMINI_API_KEY through a protected runtime secret store.")

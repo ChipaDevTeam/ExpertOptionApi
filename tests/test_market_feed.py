@@ -1,5 +1,6 @@
 import json
 import unittest
+from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 
 from signal_assistant.market_feed import CoinbasePublicFeed, FeedUnavailable, PROVIDER_ID, TIMEFRAMES
@@ -8,7 +9,7 @@ from signal_assistant.market_feed import CoinbasePublicFeed, FeedUnavailable, PR
 class FakeResponse:
     def __init__(self, payload, status=200):
         self.status = status
-        self.payload = json.dumps(payload).encode("utf-8")
+        self.payload = payload if isinstance(payload, bytes) else json.dumps(payload).encode("utf-8")
 
     def __enter__(self):
         return self
@@ -51,6 +52,12 @@ class MarketFeedTests(unittest.TestCase):
         def opener(request, timeout):
             self.requests.append((request, timeout))
             return FakeResponse(payload, status=status)
+        return opener
+
+    def opener_raising(self, error):
+        def opener(request, timeout):
+            self.requests.append((request, timeout))
+            raise error
         return opener
 
     def test_public_feed_parses_sorted_closed_candles_without_auth(self):
@@ -184,6 +191,40 @@ class MarketFeedTests(unittest.TestCase):
         )
         with self.assertRaises(FeedUnavailable):
             feed.fetch()
+
+    def test_malformed_json_and_oversized_response_fail_closed(self):
+        for response in (b"{not-json", b"x" * 1_048_577):
+            with self.subTest(response_length=len(response)):
+                feed = CoinbasePublicFeed(
+                    "BTC-USD", opener=self.opener_for(response), clock=lambda: self.now
+                )
+                with self.assertRaises(FeedUnavailable):
+                    feed.fetch()
+
+    def test_timeout_and_url_errors_fail_closed(self):
+        for error in (TimeoutError("timeout"), URLError("offline")):
+            with self.subTest(error=type(error).__name__):
+                feed = CoinbasePublicFeed(
+                    "BTC-USD", opener=self.opener_raising(error), clock=lambda: self.now
+                )
+                with self.assertRaises(FeedUnavailable):
+                    feed.fetch()
+
+    def test_nonfinite_prices_and_inconsistent_ohlc_fail_closed(self):
+        invalid_payloads = []
+        nonfinite = candles_payload(self.now)
+        nonfinite["candles"][-1]["close"] = "NaN"
+        invalid_payloads.append(nonfinite)
+        inconsistent = candles_payload(self.now)
+        inconsistent["candles"][-1]["high"] = "1"
+        invalid_payloads.append(inconsistent)
+        for payload in invalid_payloads:
+            with self.subTest(candle=payload["candles"][-1]):
+                feed = CoinbasePublicFeed(
+                    "BTC-USD", opener=self.opener_for(payload), clock=lambda: self.now
+                )
+                with self.assertRaises(FeedUnavailable):
+                    feed.fetch()
 
 
 if __name__ == "__main__":

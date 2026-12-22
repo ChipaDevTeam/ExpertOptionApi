@@ -22,7 +22,7 @@ The Python service binds only to `127.0.0.1:8765`. Its `POST /v1/analyze` schema
 
 ## Verification
 
-Deterministic feed/bridge regressions cover Boolean and fractional timestamps, Boolean prices, decimal prices, interval alignment, duplicate starts, all nine timeframe mappings, and stale/incomplete HTTP failure behavior. An earlier read-only smoke check fetched 35 complete, fresh `BTC-USD` one-minute candles and exercised the local bridge; that historical check does not establish a market-data service-level guarantee or ExpertOption quote equivalence and was not part of the new regression run.
+Deterministic feed/bridge regressions cover Boolean and fractional timestamps, Boolean/non-finite prices, valid decimal prices, interval alignment, duplicate starts, OHLC consistency, all nine timeframe mappings, malformed JSON, oversized response bodies, timeout and URL errors, non-2xx responses, stale/incomplete HTTP failure behavior, and feed exceptions that keep analyze at `WAIT` with null confidence. These cases use fakes and make no live provider request. An earlier read-only smoke check fetched 35 complete, fresh `BTC-USD` one-minute candles and exercised the local bridge; that historical check does not establish a market-data service-level guarantee or ExpertOption quote equivalence and was not part of the regression run.
 
 ## Official references
 

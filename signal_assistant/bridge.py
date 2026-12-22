@@ -157,7 +157,11 @@ def create_server(feed: Any, host: str = LOOPBACK_HOST, port: int = DEFAULT_PORT
                     503,
                     {
                         "status": "market_data_unavailable",
-                        "signal": {"direction": "WAIT", "explanation": "No verified fresh market data is available."},
+                        "signal": {
+                            "direction": "WAIT",
+                            "confidence_score": None,
+                            "explanation": "No verified fresh market data is available.",
+                        },
                     },
                 )
                 return

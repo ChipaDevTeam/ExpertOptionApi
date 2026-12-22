@@ -35,6 +35,19 @@ class AndroidAndCIContractTests(unittest.TestCase):
                 self.assertIn('push:\n    branches: ["master"]', text)
                 self.assertIn('pull_request:\n    branches: ["master"]', text)
 
+    def test_gemini_secret_is_scoped_to_safe_server_side_smoke_step(self):
+        workflow = (ROOT / ".github/workflows/python-app.yml").read_text(encoding="utf-8")
+        self.assertIn("secrets.GEMINI_API_KEY", workflow)
+        self.assertIn("python -m signal_assistant.gemini_smoke", workflow)
+        self.assertIn("GEMINI_MODEL: gemini-3.5-flash-lite", workflow)
+        self.assertNotIn("echo $GEMINI_API_KEY", workflow)
+        android_sources = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in (ROOT / "android/app/src/main").rglob("*")
+            if path.is_file() and path.suffix in {".kt", ".xml"}
+        )
+        self.assertNotIn("GEMINI_API_KEY", android_sources)
+
 
 if __name__ == "__main__":
     unittest.main()

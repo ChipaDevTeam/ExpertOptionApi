@@ -2,10 +2,13 @@ import tempfile
 import sys
 import types
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 from signal_assistant.engine import Signal
+from signal_assistant.gemini_smoke import main as gemini_smoke_main
 from signal_assistant.journal import SignalJournal
 from signal_assistant.providers import GeminiProvider, ProviderNotConfigured
 
@@ -80,6 +83,37 @@ class ProviderTests(unittest.TestCase):
         interactions.create.assert_called_once()
         self.assertEqual(interactions.create.call_args.kwargs["model"], "test-model")
         self.assertFalse(interactions.create.call_args.kwargs["store"])
+
+    def test_connectivity_check_uses_fixed_nonstored_text_and_discards_response(self):
+        interactions = types.SimpleNamespace(
+            create=Mock(return_value=types.SimpleNamespace(output_text="EO2_GEMINI_CONNECTIVITY_OK"))
+        )
+        client = types.SimpleNamespace(interactions=interactions)
+        genai = types.ModuleType("google.genai")
+        genai.Client = Mock(return_value=client)
+        google = types.ModuleType("google")
+        google.genai = genai
+        provider = GeminiProvider(api_key="test-only-key", model="gemini-3.5-flash-lite")
+
+        with patch.dict(sys.modules, {"google": google, "google.genai": genai}):
+            self.assertIsNone(provider.check_connectivity())
+
+        genai.Client.assert_called_once_with(api_key="test-only-key")
+        kwargs = interactions.create.call_args.kwargs
+        self.assertEqual(kwargs["model"], "gemini-3.5-flash-lite")
+        self.assertEqual(kwargs["input"], "Reply with the exact text: EO2_GEMINI_CONNECTIVITY_OK")
+        self.assertFalse(kwargs["store"])
+
+    def test_smoke_cli_redacts_raw_provider_exception(self):
+        stdout, stderr = StringIO(), StringIO()
+        with patch("signal_assistant.gemini_smoke.GeminiProvider") as provider_type:
+            provider_type.return_value.check_connectivity.side_effect = RuntimeError("secret-value-must-not-leak")
+            with redirect_stdout(stdout), redirect_stderr(stderr):
+                result = gemini_smoke_main()
+
+        self.assertEqual(result, 1)
+        self.assertNotIn("secret-value-must-not-leak", stdout.getvalue() + stderr.getvalue())
+        self.assertIn("RuntimeError", stderr.getvalue())
 
 
 if __name__ == "__main__":

@@ -17,11 +17,14 @@ class FakeFeed:
     product_id = "BTC-USD"
     timeframe = "1m"
 
-    def __init__(self, fresh=True, complete=True):
+    def __init__(self, fresh=True, complete=True, error=None):
         self.fresh = fresh
         self.complete = complete
+        self.error = error
 
     def fetch(self):
+        if self.error is not None:
+            raise self.error
         now = int(datetime.now(timezone.utc).timestamp())
         candles = tuple(
             Candle(100 + i, 102 + i, 99 + i, 101 + i, now - (90 - i) * 60)
@@ -116,6 +119,41 @@ class LocalBridgeTests(unittest.TestCase):
                     server.shutdown()
                     server.server_close()
                     thread.join(timeout=2)
+
+    def test_feed_exception_returns_unavailable_and_explicit_wait(self):
+        server = create_server(FakeFeed(error=OSError("offline")), port=0)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{server.server_port}"
+        payload = {
+            "capture_active": True,
+            "frame_width": 1080,
+            "frame_height": 2400,
+            "captured_at": datetime.now(timezone.utc).isoformat(),
+        }
+        try:
+            with self.assertRaises(HTTPError) as market_error:
+                urlopen(base + "/v1/market-data", timeout=2)
+            self.assertEqual(market_error.exception.code, 503)
+            self.assertEqual(json.loads(market_error.exception.read())["status"], "unavailable")
+
+            request = Request(
+                base + "/v1/analyze",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(HTTPError) as analyze_error:
+                urlopen(request, timeout=2)
+            self.assertEqual(analyze_error.exception.code, 503)
+            body = json.loads(analyze_error.exception.read())
+            self.assertEqual(body["status"], "market_data_unavailable")
+            self.assertEqual(body["signal"]["direction"], "WAIT")
+            self.assertIsNone(body["signal"]["confidence_score"])
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
     def test_mismatched_host_header_is_rejected_for_get_and_post(self):
         request = Request(self.base + "/healthz", headers={"Host": "attacker.example"})

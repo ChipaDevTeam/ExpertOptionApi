@@ -31,3 +31,38 @@ jobs:
         run: python -m compileall -q signal_assistant tests ExpertOptionAPI
       - name: Build source distribution
         run: python -m pip install build && python -m build --sdist
+
+  gemini-connectivity:
+    name: Gemini API connectivity (safe text-only)
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Gemini provider
+        run: python -m pip install -e ".[gemini]"
+      - name: Check secret presence without printing its value
+        id: gemini-secret
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [[ -n "$GEMINI_API_KEY" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Skip external request when the secret is unavailable
+        if: steps.gemini-secret.outputs.configured == 'false'
+        run: echo "Skipped: repository secret GEMINI_API_KEY is not available to this workflow run."
+      - name: Run non-stored, text-only Gemini connectivity check
+        if: steps.gemini-secret.outputs.configured == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
+        run: python -m signal_assistant.gemini_smoke
