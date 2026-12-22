@@ -1,53 +1,27 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>ExpertOption API</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Experimental signal-only market analysis project. No broker login or order execution.">
+  <title>EO2 Signal Assistant</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101820; color: #edf2f7; }
+    body { max-width: 760px; margin: 0 auto; padding: 2rem 1.25rem; line-height: 1.6; }
+    h1 { color: #fff; } .tag { color: #ffc857; font-weight: 700; }
+    a { color: #72c7ff; } .card { border: 1px solid #405060; border-radius: 12px; padding: 1rem; margin: 1rem 0; }
+  </style>
 </head>
 <body>
-
-  <h1>ExpertOption API</h1>
-
-  <h2>Overview</h2>
-  <p>This project provides an unofficial API for Expert Option, a popular binary options trading broker. The API allows you to programmatically interact with the platform, enabling automated trading, data analysis, and more.</p>
-  <p><strong>Project Link:</strong> <a href="https://github.com/theshadow76/ExpertOptionApi">ExpertOptionApi on GitHub</a></p>
-
-  <h2>Table of Contents</h2>
-  <ul>
-    <li><a href="#overview">Overview</a></li>
-    <li><a href="#installation">Installation</a></li>
-    <li><a href="#usage">Usage</a></li>
-    <li><a href="#examples">Examples</a></li>
-    <li><a href="#contribution">Contribution</a></li>
-    <li><a href="#license">License</a></li>
-  </ul>
-
-  <h2 id="installation">Installation</h2>
-  <p>To get started with this API, you'll need to clone the repository and install the required packages.</p>
-  <pre><code>git clone https://github.com/theshadow76/ExpertOptionApi.git
-cd ExpertOptionApi
-pip install -r requirements.txt
-</code></pre>
-
-  <h2 id="usage">Usage</h2>
-  <p>Here's how to initialize the API and make a simple request:</p>
-  <pre><code>from expert_option_api import ExpertOptionApi
-
-# Initialize the API
-api = ExpertOptionApi(username='your_username', password='your_password')
-
-# Perform operations
-api.buy('EURUSD', 1, 'call', 1)
-</code></pre>
-
-  <h2 id="examples">Examples</h2>
-  <p>Examples of how to use this API for various tasks are available in the <code>examples</code> directory of the repository.</p>
-
-  <h2 id="contribution">Contribution</h2>
-  <p>Contributions are welcome! Feel free to submit a pull request or raise an issue.</p>
-
-  <h2 id="license">License</h2>
-  <p>This project is licensed under the MIT License. See the <code>LICENSE</code> file for details.</p>
-
+  <h1>EO2 Signal Assistant</h1>
+  <p class="tag">SIGNAL-ONLY · no broker connection · no automatic orders</p>
+  <div class="card">
+    <h2>Project status</h2>
+    <p>This is an experimental analysis project. The Python indicator and signal-gate modules have offline tests. The Android application is an early scaffold and currently stays at <strong>WAIT</strong>; chart recognition and validated price extraction are not implemented.</p>
+    <p>Android screen capture requires explicit system consent. Frames are not saved or uploaded by this project.</p>
+  </div>
+  <h2>Use and safety</h2>
+  <p>Do not provide broker credentials or tokens. The legacy unofficial network/order client is disabled. Signals are not financial advice, confidence is not calibrated, and no performance claims are made.</p>
+  <p>Read the <a href="README.html">README</a>, <a href="docs/technical-audit.html">technical audit</a>, <a href="docs/architecture.html">architecture</a>, and <a href="docs/android-capture.html">Android capture status</a>.</p>
 </body>
 </html>

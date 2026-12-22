@@ -1,6 +1,39 @@
-test_use.py
-expert.log
-ExpertOptionAPI.egg-info
-dist
-build
-.venv
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+ENV/
+*.egg-info/
+dist/
+build/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs and generated databases
+*.log
+*.sqlite
+*.sqlite3
+*.db
+
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.apk
+*.aab
+
+# IDE and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
